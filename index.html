@@ -1395,8 +1395,8 @@ draw=function(){
   if(started&&phase==='buy'&&P[cur]&&!P[cur].ai&&(!(typeof NET!=='undefined'&&NET&&NET.live)||cur===NET.me)){
     const price=B[P[cur].pos].p;
     [...$x('acts').querySelectorAll('button')].forEach(b=>{
-      if(b.textContent==='Passar'){b.textContent='Não quero — leiloar 🔨';b.onclick=startAuction}
-      else if(b.textContent==='Continuar'&&P[cur].m<price){b.textContent='Leiloar para os outros 🔨';b.onclick=startAuction}
+      if(b.textContent==='Passar'){b.textContent='Não quero';b.onclick=startAuction}
+      else if(b.textContent==='Continuar'&&P[cur].m<price){b.textContent='Não quero';b.onclick=startAuction}
     });
   }
   feedback();paintPanels();paintSellBtn();saveSoon();
@@ -3231,6 +3231,144 @@ window.__humano={CHARS,falar,narrar,renomearRivais};
     });
   }
   window.__pwa={show:show,hide:hide};
+})();
+</script>
+
+<style id="menu-inicial-css">
+/* ===== Menu inicial limpo + cara de jogo de mesa de verdade =====
+   O tabuleiro só aparece quando a partida começa. Antes disso, a tela
+   inicial é opaca: mesa de madeira e cartão de papel com fita adesiva. */
+body{background:
+  repeating-linear-gradient(93deg,rgba(0,0,0,.14) 0 2px,transparent 2px 118px),
+  repeating-linear-gradient(0deg,rgba(255,235,190,.035) 0 3px,transparent 3px 9px),
+  linear-gradient(165deg,#5d3a1e,#4a2c14 55%,#3c2110)}
+body::before{opacity:.1;animation:none}
+body.max-light{background:
+  repeating-linear-gradient(93deg,rgba(90,50,20,.12) 0 2px,transparent 2px 118px),
+  linear-gradient(165deg,#a9743f,#8a5a2e 55%,#754a22)}
+#hud{background:#fff6dc;border:3px solid #24351f;box-shadow:5px 5px 0 rgba(0,0,0,.35)}
+#hud .live{background:#f4c430;box-shadow:0 3px 0 #9a6b08}
+.panel{background:#fff8e2;border:3px solid #24351f;box-shadow:5px 5px 0 rgba(0,0,0,.3)}
+#players>div{background:#fffdf4;border:2px solid #24351f;border-radius:6px;position:relative;
+  box-shadow:3px 3px 0 rgba(36,53,31,.35);transform:rotate(-.4deg)}
+#players>div:nth-child(even){transform:rotate(.4deg)}
+#players>div::before{content:"";position:absolute;top:-9px;left:50%;width:52px;height:15px;
+  transform:translateX(-50%) rotate(-2deg);background:rgba(247,220,140,.85);
+  border-left:2px dashed rgba(120,90,20,.35);border-right:2px dashed rgba(120,90,20,.35)}
+#players>div.vez{transform:rotate(0) scale(1.02);border-color:#c8102e;box-shadow:4px 4px 0 rgba(200,16,46,.4)}
+#toolbar button.a{background:#fff6dc;border:2px solid #24351f;box-shadow:0 3px 0 #24351f}
+button.a{box-shadow:0 4px 0 rgba(0,0,0,.45)}
+#acts button.a{background:#177245;box-shadow:0 5px 0 #0a4d2a,0 10px 16px rgba(0,0,0,.35)}
+#dice .d{background:#fffdf4}
+
+/* --- o menu é um cartão sobre a mesa, sem tabuleiro atrás --- */
+#menu{background:
+    repeating-linear-gradient(93deg,rgba(0,0,0,.14) 0 2px,transparent 2px 118px),
+    repeating-linear-gradient(0deg,rgba(255,235,190,.035) 0 3px,transparent 3px 9px),
+    linear-gradient(165deg,#5d3a1e,#4a2c14 55%,#3c2110);
+  display:flex;align-items:center;justify-content:center;
+  padding:18px 14px calc(env(safe-area-inset-bottom,0px) + 18px);overflow:auto}
+#menu[hidden]{display:none}
+#menu::before{content:none}
+#menu .tela{position:relative;width:min(580px,100%);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;
+  margin:auto;padding:20px 18px 18px;
+  border-radius:24px;border:3px solid #24351f;
+  background:
+    repeating-linear-gradient(0deg,transparent 0 27px,rgba(36,53,31,.055) 27px 28px),
+    radial-gradient(#8a6a3018 .6px,transparent .8px) 0 0/5px 5px,#fff6dc;
+  box-shadow:0 18px 38px rgba(0,0,0,.5);transform:rotate(-.35deg);
+  animation:menuSobe .45s cubic-bezier(.2,1.25,.35,1)}
+@keyframes menuSobe{from{opacity:0;transform:translateY(46px) rotate(.6deg)}}
+#menu .tela::before{content:"";position:absolute;top:-13px;left:50%;width:110px;height:26px;z-index:2;
+  transform:translateX(-50%) rotate(-2deg);background:rgba(247,220,140,.9);
+  border-left:2px dashed rgba(120,90,20,.4);border-right:2px dashed rgba(120,90,20,.4);
+  box-shadow:0 2px 4px rgba(0,0,0,.18)}
+#menu .tela::after{content:"feito pelo Luan";position:absolute;top:14px;right:12px;z-index:2;
+  font:700 11px Georgia,serif;letter-spacing:1px;text-transform:uppercase;color:#c8102e;
+  border:2px solid #c8102e;border-radius:4px;padding:2px 7px;transform:rotate(7deg);opacity:.75;pointer-events:none}
+#menu .tela h2{font-size:clamp(30px,8vw,42px);color:#14532d;padding-right:86px;
+  text-decoration:underline wavy #e8a812 3px;text-underline-offset:6px}
+#menu .hum-sub{font-size:15px;color:#4a3d1c}
+#menu .tela .a{background:#177245;box-shadow:0 4px 0 #0a4d2a,0 8px 14px rgba(0,0,0,.25);
+  border:2px solid #0a3520;font-size:16px;padding:14px 16px;min-height:52px}
+#menu .tela .a:active{box-shadow:0 1px 0 #0a4d2a}
+#menu #play{background:#c8102e;border-color:#5f0817;box-shadow:0 5px 0 #5f0817,0 12px 20px rgba(0,0,0,.3);
+  font-size:22px;letter-spacing:.4px}
+#menu .tela .a[data-t="t5"]{background:#d97706;border-color:#7c4203;box-shadow:0 4px 0 #7c4203}
+#menu .tela .a[data-t="t3"]{background:#2456a6;border-color:#122f5c;box-shadow:0 4px 0 #122f5c}
+#menu .tela .a[data-t="t2"]{background:#6d4c9f;border-color:#3c2760;box-shadow:0 4px 0 #3c2760}
+#menu .tela .a[data-t="t1"]{background:#fffdf4;color:#24351f;border-color:#24351f;box-shadow:0 4px 0 #24351f}
+#menu .tela .a[data-t="t0"]{background:#fffdf4;color:#24351f;border-color:#24351f;box-shadow:0 4px 0 #24351f}
+#menu #pwaInstall{background:#f4c430!important;color:#3a2700;border-color:#8a6400;box-shadow:0 4px 0 #8a6400!important}
+#menu #bon{grid-template-columns:repeat(4,1fr);gap:7px}
+#menu #bon button{background:#fffdf4;border:2px solid #24351f;border-radius:10px;box-shadow:2px 2px 0 rgba(36,53,31,.4);
+  font-size:11px;font-weight:700;padding:6px 0 4px}
+#menu #bon span{font-size:25px}
+#menu #bon button[aria-pressed=true]{background:#ffe9a8;box-shadow:0 0 0 3px #c8102e,2px 2px 0 rgba(36,53,31,.4)}
+.rivais-strip{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:2px 0}
+.rivais-strip span{background:#fffdf4;border:2px solid #24351f;border-radius:999px;padding:3px 10px;
+  font-size:12.5px;font-weight:800;color:#24351f;box-shadow:2px 2px 0 rgba(36,53,31,.35)}
+.rivais-strip span:nth-child(odd){transform:rotate(-1.4deg)}
+.rivais-strip span:nth-child(even){transform:rotate(1.2deg)}
+.menu-dica{margin:0;font-size:12.5px;font-weight:700;color:#8a6a20}
+
+/* --- com o menu aberto, o jogo inteiro fica escondido --- */
+body.menu-aberto{overflow:hidden}
+body.menu-aberto main>*:not(#menu),body.menu-aberto #humRodape{display:none!important}
+#board{position:relative}
+
+/* --- PC/tablet: cartão central, um pouco mais estreito --- */
+@media(min-width:900px){
+  #menu{padding:24px}
+  #menu .tela{width:520px;max-height:calc(100dvh - 48px);padding:24px 22px 20px}
+}
+@media(max-width:699px){
+  #menu{padding:14px 10px calc(env(safe-area-inset-bottom,0px) + 14px)}
+  #menu .tela{max-height:calc(100dvh - 28px);padding:17px 14px 15px;gap:8px}
+  #menu .tela h2{font-size:31px;padding-right:78px}
+  #menu #play{font-size:20px;padding:15px}
+}
+@media(prefers-reduced-motion:reduce){
+  #menu .tela{animation:none;transform:none}
+}
+</style>
+<script id="menu-inicial-js">
+/* Menu inicial limpo: tabuleiro, HUD e lateral só aparecem na partida.
+   Só apresentação — nenhuma regra, save ou online é tocado. */
+(function(){
+"use strict";
+var menu=document.getElementById('menu');
+if(!menu)return;
+function sync(){
+  document.body.classList.toggle('menu-aberto',!menu.hidden);
+}
+new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:['hidden']});
+sync();
+/* textos mais de gente, menos emoji espalhado */
+var t0=document.getElementById('t0');
+if(t0){
+  var h=t0.querySelector('h2');if(h)h.textContent='Magnata Brasil';
+  var sub=t0.querySelector('.hum-sub');
+  if(sub)sub.textContent='Compra rua, cobra aluguel dos amigos e vira o dono da mesa.';
+  var strip=document.createElement('div');strip.className='rivais-strip';
+  strip.setAttribute('aria-label','Rivais do jogo');
+  strip.innerHTML='<span>🥔 Batata319</span><span>📱 Samsung77</span><span>🥬 Espinafre26</span><span>🍗 Coxinha404</span>';
+  if(sub)sub.after(strip);
+  var dica=document.createElement('p');dica.className='menu-dica';
+  dica.textContent='Os rivais já tão esperando na mesa.';
+  strip.after(dica);
+  var labels={'t5':'Jogar com a galera neste aparelho','t1':'Ajustes','t2':'Partida do meu jeito','t3':'Jogar online com amigos'};
+  t0.querySelectorAll('[data-t]').forEach(function(b){
+    if(labels[b.dataset.t])b.textContent=labels[b.dataset.t];
+  });
+  var play=document.getElementById('play');
+  if(play)play.textContent='Bora jogar!';
+  var cont=document.getElementById('cont');
+  if(cont)cont.textContent='Continuar de onde parei';
+  var inst=document.getElementById('pwaInstall');
+  if(inst)inst.textContent='Instalar o app no celular';
+}
+window.__menuInicial={sync:sync};
 })();
 </script>
 </body></html>
