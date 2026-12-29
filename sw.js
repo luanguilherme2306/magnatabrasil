@@ -3,7 +3,7 @@
    quando tem internet. O online (Supabase/PeerJS) nunca passa por cache. */
 'use strict';
 
-var CACHE = 'magnata-brasil-v2';
+var CACHE = 'magnata-brasil-v3';
 var APP_SHELL = [
   './',
   './index.html',
@@ -22,7 +22,13 @@ var CDN_HOSTS = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll(APP_SHELL); })
+      .then(function (cache) {
+        /* cache:'reload' = busca a versão nova na rede, sem cópia
+           velha do cache HTTP do navegador. */
+        return cache.addAll(APP_SHELL.map(function (u) {
+          return new Request(u, { cache: 'reload' });
+        }));
+      })
       .then(function () { return self.skipWaiting(); })
       .catch(function () { /* sem cache o jogo continua funcionando online */ })
   );
@@ -62,10 +68,14 @@ self.addEventListener('fetch', function (event) {
      cache só como reserva quando estiver offline. */
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html')) {
     event.respondWith(
-      fetch(req)
+      /* no-cache: confirma com o servidor se tem versão nova
+         (é isso que faz o app instalado atualizar sozinho). */
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then(function (res) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); }).catch(function () {});
+          if (res && res.ok) {
+            var copy = res.clone();
+            caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); }).catch(function () {});
+          }
           return res;
         })
         .catch(function () {
@@ -77,8 +87,24 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* Ícones, manifesto e bibliotecas de CDN: cache primeiro,
-     e atualiza a cópia em segundo plano quando der. */
+  /* Manifesto e ícone (mesma origem, sem versão no nome): rede
+     primeiro, cache só de reserva — senão o app fica com ícone/
+     manifesto velhos. Bibliotecas de CDN têm versão na URL:
+     cache primeiro e atualiza a cópia em segundo plano. */
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+        .then(function (res) {
+          if (res && res.ok) {
+            var copy = res.clone();
+            caches.open(CACHE).then(function (cache) { cache.put(req, copy); }).catch(function () {});
+          }
+          return res;
+        })
+        .catch(function () { return caches.match(req); })
+    );
+    return;
+  }
   event.respondWith(
     caches.match(req).then(function (hit) {
       var network = fetch(req).then(function (res) {

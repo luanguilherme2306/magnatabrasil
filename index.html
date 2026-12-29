@@ -3223,12 +3223,49 @@ window.__humano={CHARS,falar,narrar,renomearRivais};
       if(!help.hidden&&help.scrollIntoView)help.scrollIntoView({block:'nearest'});
     }
   });
-  /* Service worker: guarda o jogo pra abrir sem internet.
-     Sem recarregar a página sozinho (pra não atrapalhar a partida). */
+  /* Service worker: guarda o jogo pra abrir sem internet E atualiza
+     sozinho quando sai versão nova, sem precisar abrir o link.
+     - updateViaCache:'none' + registration.update() ao abrir e ao
+       voltar pro app: o navegador sempre procura sw.js novo na rede.
+     - Quando a versão nova assume (controllerchange), recarrega uma
+       única vez (flag anti-loop). O save é gravado antes e o
+       beforeunload do jogo também salva: a partida não se perde.
+     - Na primeira instalação não recarrega (não havia controlador). */
   if(isHttp&&!inFrame&&'serviceWorker' in navigator){
-    window.addEventListener('load',function(){
-      try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}
+    var hadController=!!navigator.serviceWorker.controller;
+    var ssGet=function(k){try{return sessionStorage.getItem(k)}catch(e){return null}};
+    var ssSet=function(k,v){try{sessionStorage.setItem(k,v)}catch(e){}};
+    var ssDel=function(k){try{sessionStorage.removeItem(k)}catch(e){}};
+    if(ssGet('mb-atualizou')){
+      ssDel('mb-atualizou');
+      setTimeout(function(){
+        try{ if(typeof toast==='function')toast('Atualizei o jogo pra você ✨'); }catch(e){}
+      },900);
+    }
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(!hadController)return; /* primeira instalação: nada a recarregar */
+      if(ssGet('mb-reload-update'))return; /* anti-loop: uma vez por sessão */
+      ssSet('mb-reload-update','1');
+      ssSet('mb-atualizou','1');
+      try{ if(typeof saveNow==='function')saveNow(); }catch(e){}
+      try{ location.reload(); }catch(e){}
     });
+    var registerSW=function(){
+      try{
+        navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
+          .then(function(reg){
+            var check=function(){try{reg.update().catch(function(){})}catch(e){}};
+            check(); /* procura atualização logo ao abrir */
+            document.addEventListener('visibilitychange',function(){
+              if(!document.hidden)check(); /* e ao voltar pro app */
+            });
+            setInterval(check,30*60*1000); /* e de tempos em tempos aberto */
+          })
+          .catch(function(){});
+      }catch(e){}
+    };
+    if(document.readyState==='complete')registerSW();
+    else window.addEventListener('load',registerSW);
   }
   window.__pwa={show:show,hide:hide};
 })();
