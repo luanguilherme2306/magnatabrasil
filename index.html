@@ -2,7 +2,15 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🎲 Magnata Brasil</title>
-<meta name="theme-color" content="#07222b">
+<meta name="theme-color" content="#0b4d2a">
+<meta name="description" content="Magnata Brasil: compra rua, cobra aluguel e vira o dono da mesa. Joga sozinho, com a galera ou online com amigos.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Magnata">
 <meta name="claude:search" content="Jogo de tabuleiro de compra e venda de imóveis em português, com ruas do Rio e de São Paulo. De 2 a 4 jogadores, contra o computador ou no mesmo aparelho. Estilo banco imobiliário.">
 <style>
 :root{--bg:#dcecee;--card:#fff;--ink:#12343b;--line:#7fa6ad;--btn:#12343b;--bt:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -411,7 +419,7 @@ select:focus,input:focus{outline:3px solid rgba(244,196,48,.65);outline-offset:1
 <h1>Magnata Brasil</h1>
 <button class="a" id="open">Menu</button>
 <div id="menu">
-<div class="tela" id="t0"><h2>🎲 Magnata Brasil</h2><p class="hum-sub">Bora jogar? Compra rua, cobra aluguel e vira o dono da mesa 😎</p><b>Escolhe teu peão 👇</b><div id="bon"></div><button class="a" id="cont" hidden>▶ Continuar de onde parei</button><button class="a" id="play">🎲 BORA JOGAR!</button><button class="a" data-t="t5">👨‍👩‍👧 Jogar com a galera neste aparelho</button><button class="a" data-t="t1">⚙️ Ajustes</button><button class="a" data-t="t2">🎛️ Partida do meu jeito</button><button class="a" data-t="t3">🌐 Jogar online com amigos</button></div>
+<div class="tela" id="t0"><h2>🎲 Magnata Brasil</h2><p class="hum-sub">Bora jogar? Compra rua, cobra aluguel e vira o dono da mesa 😎</p><b>Escolhe teu peão 👇</b><div id="bon"></div><button class="a" id="cont" hidden>▶ Continuar de onde parei</button><button class="a" id="play">🎲 BORA JOGAR!</button><button class="a" data-t="t5">👨‍👩‍👧 Jogar com a galera neste aparelho</button><button class="a" data-t="t1">⚙️ Ajustes</button><button class="a" data-t="t2">🎛️ Partida do meu jeito</button><button class="a" data-t="t3">🌐 Jogar online com amigos</button><button class="a" id="pwaInstall" hidden style="background:linear-gradient(180deg,#f7c948,#e8a812);color:#3a2700;box-shadow:0 4px 0 #9a6b00,0 10px 18px rgba(0,0,0,.3)">📲 Instalar o app</button><p id="pwaHelp" hidden style="margin:2px 0;font-size:14px;line-height:1.45">Pra virar app no iPhone: toca em <b>Compartilhar</b> ⬆️ aqui no Safari e depois em <b>“Adicionar à Tela de Início”</b>. Pronto: o Magnata ganha ícone igualzinho aos outros apps 📱</p></div>
 <div class="tela" id="t1" hidden><h2>⚙️ Ajustes do jogo</h2><label>Sua peça <select id="pc"></select></label><label>Velocidade dos rivais <select id="vel"><option value="900">De boa 😌</option><option value="1800">Sem pressa 🐢</option><option value="350">Voando 🚀</option></select></label><label>Regra da casinha <select id="rule"><option value="3">Precisa de 3 propriedades</option><option value="1">Pode desde a 1ª</option><option value="set">Todas da mesma cor</option></select></label><button class="a" data-t="t0">← Voltar</button></div>
 <div class="tela" id="t4" hidden><h2>🤖 Contra os rivais</h2><p class="hum-sub">Batata319, Samsung77, Espinafre26 e Coxinha404 já estão aquecendo os dados…</p><label>Como te chamam? <input id="solo" maxlength="14" size="12"></label><label>Nível da treta <select id="dif"><option value="facil">Moleza 😌</option><option value="medio" selected>Na medida 🔥</option><option value="dificil">Socorro 😱</option></select></label><b>Quando libera a casinha? 🏠</b><button class="a" data-r="set">Só com a cor inteirinha 🎨</button><button class="a" data-r="3">Com 3 propriedades, tanto faz quais</button><button class="a" data-r="1">Desde a primeirinha 😏</button><button class="a" data-t="t0">← Voltar</button></div>
 <div class="tela" id="t3" hidden><h2>Jogar online</h2><label>Como te chamam? <input id="me" maxlength="14" size="12"></label><label>Nome da sala <input id="rname" maxlength="20" size="12"></label><button class="a" id="mk">Criar sala</button><label>Código <input id="code" maxlength="5" size="8"></label><button class="a" id="join">Entrar na sala</button><b id="lob" aria-live="polite"></b><div id="list"></div><button class="a" id="begin" hidden>Começar partida</button><button class="a" data-t="t0">← Voltar</button></div>
@@ -3175,4 +3183,54 @@ window.__humano={CHARS,falar,narrar,renomearRivais};
 })();
 </script>
 
+<script id="pwa-js">
+/* App instalável (PWA): botão de instalar + abre offline no solo.
+   Fica quietinho quando o jogo é aberto como arquivo ou dentro do Muse. */
+(function(){
+  'use strict';
+  var btn=document.getElementById('pwaInstall');
+  var help=document.getElementById('pwaHelp');
+  var deferred=null;
+  var inFrame=false;
+  try{inFrame=window.top!==window.self}catch(e){inFrame=true}
+  var isHttp=/^https?:$/.test(location.protocol);
+  var installed=false;
+  try{
+    installed=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  }catch(e){}
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function show(){if(btn&&!installed&&isHttp&&!inFrame)btn.hidden=false}
+  function hide(){if(btn)btn.hidden=true;if(help)help.hidden=true}
+  if(installed||!isHttp||inFrame){hide()}
+  else if(isIOS){show()} /* iPhone não tem botão automático: o clique ensina o caminho */
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();
+    deferred=e;
+    show();
+  });
+  window.addEventListener('appinstalled',function(){installed=true;deferred=null;hide()});
+  if(btn)btn.addEventListener('click',function(){
+    if(deferred){
+      var p=deferred;deferred=null;
+      try{
+        p.prompt();
+        if(p.userChoice&&p.userChoice.then)p.userChoice.then(function(r){
+          if(r&&r.outcome==='accepted')hide();else show();
+        }).catch(function(){show()});
+      }catch(e){show()}
+    }else if(help){
+      help.hidden=!help.hidden;
+      if(!help.hidden&&help.scrollIntoView)help.scrollIntoView({block:'nearest'});
+    }
+  });
+  /* Service worker: guarda o jogo pra abrir sem internet.
+     Sem recarregar a página sozinho (pra não atrapalhar a partida). */
+  if(isHttp&&!inFrame&&'serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}
+    });
+  }
+  window.__pwa={show:show,hide:hide};
+})();
+</script>
 </body></html>
