@@ -3541,4 +3541,158 @@ if(play)play.onclick=function(){
 window.__menu4={irPara:irPara};
 })();
 </script>
+
+<style id="botao-atualizar-css">
+/* ===== Botão flutuante "Atualizar" (canto inferior esquerdo) =====
+   Fica por cima do menu e da partida, mas discreto e sem tampar os
+   botões do jogo. No online, sobe pra não ficar atrás da barra da sala. */
+#mbUpdateBtn{position:fixed;z-index:45;
+  left:calc(env(safe-area-inset-left,0px) + 10px);
+  bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:44px;padding:9px 14px 9px 11px;
+  font:800 13.5px system-ui,sans-serif;color:#24351f;
+  background:rgba(255,246,220,.92);border:2px solid #24351f;border-radius:999px;
+  box-shadow:2px 3px 0 rgba(36,53,31,.45);cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#mbUpdateBtn:active{transform:translateY(2px);box-shadow:1px 1px 0 rgba(36,53,31,.45)}
+#mbUpdateBtn:focus-visible{outline:3px solid #f4c430;outline-offset:2px}
+#mbUpdateBtn svg{width:17px;height:17px;flex:none}
+#mbUpdateBtn.buscando{opacity:.75;pointer-events:none}
+#mbUpdateBtn.buscando svg{animation:mbGira .8s linear infinite}
+@keyframes mbGira{to{transform:rotate(360deg)}}
+body:has(#onBar.show) #mbUpdateBtn{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
+@media(prefers-reduced-motion:reduce){#mbUpdateBtn.buscando svg{animation:none}}
+</style>
+<script id="botao-atualizar-js">
+/* Botão "Atualizar" no canto inferior esquerdo: o Luan aperta e, se
+   tiver versão nova, ela baixa e aplica direto (recarrega uma vez,
+   salvando a partida antes). Se já estiver na mais nova, só avisa —
+   sem recarregar à toa no meio da partida. A atualização automática
+   ao abrir/voltar pro app continua valendo; este é o caminho manual. */
+(function(){
+"use strict";
+var btn=document.createElement('button');
+btn.id='mbUpdateBtn';btn.type='button';
+btn.setAttribute('aria-label','Procurar atualização do jogo');
+btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" '
+  +'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  +'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>'
+  +'<span id="mbUpdateLbl">Atualizar</span>';
+document.body.appendChild(btn);
+var lbl=btn.querySelector('#mbUpdateLbl');
+var ocupado=false;
+function aviso(txt){
+  /* o toast() do jogo não é global: usa o mesmo cantinho de avisos
+     (#onToasts) com o mesmo visual, sem depender dele */
+  try{
+    if(typeof toast==='function'){toast(txt);return}
+    var box=document.getElementById('onToasts');
+    if(!box){
+      box=document.createElement('div');box.id='onToasts';
+      box.setAttribute('aria-live','polite');document.body.appendChild(box);
+    }
+    var el=document.createElement('div');el.className='on-toast';
+    el.textContent=txt;box.appendChild(el);
+    setTimeout(function(){el.remove()},4200);
+    while(box.children.length>3)box.firstChild.remove();
+  }catch(e){}
+}
+function estado(txt,buscando){
+  lbl.textContent=txt;
+  btn.classList.toggle('buscando',!!buscando);
+}
+function pronto(){ocupado=false;estado('Atualizar',false)}
+function ssSet(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}
+function ssDel(k){try{sessionStorage.removeItem(k)}catch(e){}}
+var inFrame=false;
+try{inFrame=window.top!==window.self}catch(e){inFrame=true}
+var isHttp=/^https?:$/.test(location.protocol);
+
+/* Versão nova achada: salva a partida, manda o service worker novo
+   assumir e recarrega uma vez pra aplicar direto. */
+function aplicar(reg,worker){
+  estado('Atualizando...',true);
+  aviso('Atualizando o jogo... ✨');
+  try{ if(typeof saveNow==='function')saveNow(); }catch(e){}
+  /* limpa a trava anti-loop da atualização automática: aqui o clique
+     foi manual, então pode recarregar de novo nesta sessão */
+  ssDel('mb-reload-update');
+  ssSet('mb-atualizou','1');
+  var recarregou=false;
+  var recarregar=function(){
+    if(recarregou)return;recarregou=true;
+    try{ if(typeof saveNow==='function')saveNow(); }catch(e){}
+    try{ location.reload(); }catch(e){pronto()}
+  };
+  if('serviceWorker' in navigator)
+    navigator.serviceWorker.addEventListener('controllerchange',recarregar);
+  var alvo=worker||(reg&&(reg.waiting||reg.installing));
+  if(alvo){
+    try{ alvo.postMessage({type:'SKIP_WAITING'}); }catch(e){}
+    if(alvo.state==='activated')recarregar();
+    else alvo.addEventListener('statechange',function(){
+      if(alvo.state==='activated')recarregar();
+      else if(alvo.state==='installed'&&reg&&reg.waiting){
+        try{ reg.waiting.postMessage({type:'SKIP_WAITING'}); }catch(e){}
+      }
+    });
+  }
+  /* rede de segurança: se nada assumir em 6s, recarrega mesmo assim
+     (a página é network-first, então já vem a versão nova) */
+  setTimeout(recarregar,6000);
+}
+
+function procurar(){
+  if(ocupado)return;
+  if(!navigator.onLine){aviso('Sem internet pra procurar atualização 📶');return}
+  if(inFrame||!isHttp||!('serviceWorker' in navigator)){
+    aviso('Aqui dentro não precisa atualizar — já tá na versão mais nova 👍');
+    return;
+  }
+  ocupado=true;
+  estado('Procurando...',true);
+  aviso('Procurando atualização...');
+  var achouNovo=false;
+  var vigiar=function(reg){
+    if(!reg||!reg.addEventListener)return;
+    reg.addEventListener('updatefound',function(){
+      achouNovo=true;
+      if(reg.installing)aplicar(reg,reg.installing);
+    });
+  };
+  navigator.serviceWorker.getRegistration()
+    .then(function(reg){
+      if(reg)return reg;
+      /* navegador comum ainda sem service worker: registra e segue */
+      return navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
+    })
+    .then(function(reg){
+      vigiar(reg);
+      if(reg.waiting){achouNovo=true;aplicar(reg,reg.waiting);return null}
+      return reg.update().then(function(){return reg});
+    })
+    .then(function(reg){
+      if(!reg||achouNovo)return; /* já aplicando a versão nova */
+      /* update() pode resolver um instante antes do updatefound:
+         espera um pouquinho e confere de novo antes de desistir */
+      setTimeout(function(){
+        if(achouNovo)return;
+        var novo=reg.waiting||reg.installing;
+        if(novo){aplicar(reg,novo);return}
+        pronto();
+        aviso('Você já tá na versão mais nova 👍');
+      },700);
+    })
+    .catch(function(){
+      pronto();
+      aviso(navigator.onLine
+        ? 'Não consegui procurar agora, tenta de novo já já'
+        : 'Sem internet pra procurar atualização 📶');
+    });
+}
+btn.addEventListener('click',procurar);
+window.__mbUpdate={btn:btn,procurar:procurar};
+})();
+</script>
 </body></html>

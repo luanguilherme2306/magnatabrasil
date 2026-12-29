@@ -3,7 +3,7 @@
    quando tem internet. O online (Supabase/PeerJS) nunca passa por cache. */
 'use strict';
 
-var CACHE = 'magnata-brasil-v5';
+var CACHE = 'magnata-brasil-v6';
 var APP_SHELL = [
   './',
   './index.html',
@@ -32,6 +32,15 @@ self.addEventListener('install', function (event) {
       .then(function () { return self.skipWaiting(); })
       .catch(function () { /* sem cache o jogo continua funcionando online */ })
   );
+});
+
+/* Botão "Atualizar" do jogo: quando ele manda SKIP_WAITING, a versão
+   nova assume na hora (sem esperar fechar o app) e a página recarrega
+   uma vez pra aplicar direto. */
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', function (event) {
