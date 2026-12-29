@@ -3695,4 +3695,425 @@ btn.addEventListener('click',procurar);
 window.__mbUpdate={btn:btn,procurar:procurar};
 })();
 </script>
+<style id="amigos-css">
+/* ===== Amigos de verdade: código de amigo + convite pra sala ===== */
+#menu #t6{gap:10px}
+.am-meu{background:#fffdf4;border:2px dashed #24351f;border-radius:14px;padding:12px;text-align:center;
+  box-shadow:2px 2px 0 rgba(36,53,31,.35);transform:rotate(-.5deg)}
+.am-meu small{display:block;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#8a6a20;font-size:11.5px}
+#amMeuCodigo{font:900 34px/1.15 Georgia,serif;letter-spacing:3px;color:#24351f}
+.am-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.am-row .a{flex:1;min-width:130px}
+#amLista{display:grid;gap:7px;text-align:left}
+.am-amigo{display:flex;align-items:center;gap:9px;background:#fffdf4;border:2px solid #24351f;
+  border-radius:13px;padding:9px 12px;font-weight:800;color:#24351f;box-shadow:2px 2px 0 rgba(36,53,31,.3)}
+.am-amigo:nth-child(odd){transform:rotate(-.4deg)}
+.am-amigo:nth-child(even){transform:rotate(.4deg)}
+.am-amigo small{display:block;color:#6b7a63;font-weight:700;letter-spacing:1px}
+.am-amigo .am-x{margin-left:auto;flex:none;width:40px;height:40px;border-radius:11px;cursor:pointer;
+  border:2px solid #5f0817;background:#c8102e;color:#fff;font-size:16px;font-weight:900}
+.am-vazio{margin:0;font-weight:700;color:#5b6b52;text-align:center}
+.am-dica{margin:0;font-size:13px;font-weight:700;color:#5b6b52;text-align:center;line-height:1.45}
+#amConviteBox{display:none;background:#fffdf4;border:2px solid #24351f;border-radius:16px;
+  padding:12px;text-align:center;box-shadow:2px 3px 0 rgba(36,53,31,.35)}
+#amConviteBox.show{display:block}
+#amConviteBox b{display:block;margin-bottom:8px;color:#24351f}
+#amConviteLista{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+#amConviteLista button{min-height:46px;padding:9px 15px;border-radius:999px;cursor:pointer;
+  border:2px solid #7c4203;background:#d97706;color:#fff;font:800 15px system-ui,sans-serif;
+  box-shadow:0 4px 0 #7c4203}
+#amConviteLista button:active{transform:translateY(2px);box-shadow:0 2px 0 #7c4203}
+#amConviteLista button:disabled{opacity:.55}
+#amConviteBox .am-dica{margin-top:9px}
+#amModal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+  padding:18px;background:rgba(20,38,31,.55)}
+#amModal.show{display:flex}
+#amModal .am-cartao{background:#fff6dc;border:3px solid #24351f;border-radius:20px;max-width:400px;width:100%;
+  padding:22px 18px 16px;text-align:center;color:#24351f;transform:rotate(-1deg);
+  box-shadow:0 24px 48px rgba(0,0,0,.5);animation:onToastIn .3s cubic-bezier(.2,1.4,.35,1)}
+#amModal h3{margin:0 0 6px;font-size:21px}
+#amModal p{margin:0 0 14px;font-weight:700;color:#5b6b52}
+#amModal .a{width:100%;margin-top:8px;min-height:54px;font-size:17px;font-weight:800}
+#amEntrar{background:#177245;border-color:#0a3520;box-shadow:0 5px 0 #0a3520}
+#amAgoraNao{background:#fffdf4;color:#24351f;border-color:#24351f;box-shadow:0 5px 0 #24351f}
+@media(prefers-reduced-motion:reduce){#amModal .am-cartao{animation:none;transform:none}}
+</style>
+<script id="amigos-js">
+/* ===== Amigos de verdade (pedido do Luan) =====
+   "Amigos" NÃO é jogar no mesmo aparelho: é adicionar os amigos pelo
+   código de amigo pra chamar pra sala quando criar uma partida online.
+   O convite viaja pelo Supabase Realtime (canal magnata-amigo-<código>,
+   broadcast) com a chave publishable, sem conta e sem tabela nova.
+   A galera no mesmo aparelho foi pra dentro de Configuração. */
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var menu=$('menu'),t0=$('t0'),t1=$('t1'),t3=$('t3'),t5=$('t5');
+if(!menu||!t0)return;
+var SB_URL='https://naucrpyqhqqgmatumxdy.supabase.co';
+var SB_KEY='sb_publishable_NRwu3HepqWwCIaEPqKKY9Q_mf-U7Mzo'; /* chave PÚBLICA (publishable) */
+var ALF='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* sem I,L,O,0,1 */
+var COD_KEY='magnata-amigo-codigo',LIST_KEY='magnata-amigos',NOME_KEY='magnata-online-nome';
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function limpo(t,max){return String(t==null?'':t).replace(/[<>&"'\\]/g,'').replace(/\s+/g,' ').trim().slice(0,max||30)}
+function normAmigo(t){
+  var s=String(t||'').toUpperCase().replace(/[^A-Z2-9]/g,'');
+  if(s.indexOf('MAG')===0)s=s.slice(3);
+  s=s.slice(0,4);
+  return s.length===4?'MAG-'+s:'';
+}
+function normSala(t){return String(t||'').toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,5)}
+
+/* ---------- meu código de amigo (gerado uma vez, fica no aparelho) ---------- */
+var meuCodigo=normAmigo(lsGet(COD_KEY));
+if(!meuCodigo){
+  var s='';for(var i=0;i<4;i++)s+=ALF[Math.random()*ALF.length|0];
+  meuCodigo='MAG-'+s;lsSet(COD_KEY,meuCodigo);
+}
+function amigos(){
+  try{
+    var v=JSON.parse(lsGet(LIST_KEY)||'[]');
+    if(!Array.isArray(v))return [];
+    return v.filter(function(a){return a&&normAmigo(a.code)})
+      .map(function(a){return{code:normAmigo(a.code),nick:limpo(a.nick,20)||normAmigo(a.code)}})
+      .slice(0,50);
+  }catch(e){return []}
+}
+function salvarAmigos(lista){lsSet(LIST_KEY,JSON.stringify(lista.slice(0,50)))}
+function meuNome(){
+  var me=$('me');
+  var n=me?limpo(me.value,14):'';
+  if(!n){try{var v=JSON.parse(lsGet(NOME_KEY)||'null');if(v&&v.name)n=limpo(v.name,14)}catch(e){}}
+  return n||'Um amigo';
+}
+function aviso(txt){
+  try{
+    var box=$('onToasts');
+    if(!box){box=document.createElement('div');box.id='onToasts';
+      box.setAttribute('aria-live','polite');document.body.appendChild(box)}
+    var el=document.createElement('div');el.className='on-toast';el.textContent=txt;
+    box.appendChild(el);setTimeout(function(){el.remove()},4200);
+    while(box.children.length>3)box.firstChild.remove();
+  }catch(e){}
+}
+function linkBase(){
+  if(/^https?:$/.test(location.protocol))return location.origin+location.pathname;
+  return 'https://magnatabrasil.vercel.app/';
+}
+function compartilhar(texto,url){
+  var dados={title:'Magnata Brasil',text:texto};
+  if(url)dados.url=url;
+  if(navigator.share){navigator.share(dados).catch(function(){});return}
+  var tudo=texto+(url?' '+url:'');
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(tudo).then(
+      function(){aviso('📋 Copiado! Cola lá no WhatsApp 😎')},
+      function(){aviso(tudo)});
+  }else aviso(tudo);
+}
+
+/* ---------- tela Amigos (t6) ---------- */
+var t6=document.createElement('div');
+t6.className='tela';t6.id='t6';t6.hidden=true;
+t6.innerHTML='<h2>Amigos</h2>'
+  +'<p class="hum-sub">Adiciona teus amigos pelo código. Quando você criar uma sala online, '
+  +'chama eles com um toque e todo mundo joga junto, cada um no seu celular 🎲</p>'
+  +'<div class="am-meu"><small>Seu código de amigo</small><div id="amMeuCodigo"></div>'
+  +'<div class="am-row"><button class="a" id="amCopiar" type="button">Copiar código</button>'
+  +'<button class="a" id="amCompartilhar" type="button">Mandar pros amigos</button></div></div>'
+  +'<label>Código do amigo <input id="amCodigo" maxlength="8" size="10" placeholder="MAG-7K2P" '
+  +'autocapitalize="characters" autocomplete="off"></label>'
+  +'<label>Apelido dele <input id="amApelido" maxlength="20" size="14" placeholder="Ex.: Henrique"></label>'
+  +'<button class="a" id="amAdicionar" type="button">Adicionar amigo</button>'
+  +'<b>Teus amigos</b><div id="amLista"></div>'
+  +'<p class="am-dica">Pra receber o convite na hora, teu amigo precisa estar com o app aberto. '
+  +'Se ele estiver offline, manda o link da sala no WhatsApp que funciona igual 😉</p>'
+  +'<button class="a" id="amVoltar" type="button">← Voltar</button>';
+menu.appendChild(t6);
+$('amMeuCodigo').textContent=meuCodigo;
+
+function pintarAmigos(){
+  var lista=amigos(),box=$('amLista');
+  box.innerHTML='';
+  if(!lista.length){
+    var p=document.createElement('p');p.className='am-vazio';
+    p.textContent='Nenhum amigo ainda. Pede o código dele e adiciona aqui em cima 👆';
+    box.appendChild(p);return;
+  }
+  lista.forEach(function(a){
+    var d=document.createElement('div');d.className='am-amigo';
+    var info=document.createElement('span');
+    var nome=document.createElement('span');nome.textContent='🎲 '+a.nick;
+    var cod=document.createElement('small');cod.textContent=a.code;
+    info.appendChild(nome);info.appendChild(cod);
+    var x=document.createElement('button');x.type='button';x.className='am-x';
+    x.textContent='✕';x.setAttribute('aria-label','Remover '+a.nick);
+    x.onclick=function(){
+      salvarAmigos(amigos().filter(function(o){return o.code!==a.code}));
+      pintarAmigos();pintarConvites();
+      aviso(a.nick+' saiu da tua lista de amigos.');
+    };
+    d.appendChild(info);d.appendChild(x);box.appendChild(d);
+  });
+}
+function adicionar(codigoBruto,apelidoBruto){
+  var code=normAmigo(codigoBruto);
+  if(!code){aviso('Confere o código: é tipo MAG-7K2P 😉');return false}
+  if(code===meuCodigo){aviso('Esse é o teu próprio código 😅 Pede o código do teu amigo.');return false}
+  var lista=amigos();
+  if(lista.some(function(a){return a.code===code})){aviso('Esse amigo já tá na tua lista 👍');return false}
+  var nick=limpo(apelidoBruto,20)||code;
+  lista.push({code:code,nick:nick});
+  salvarAmigos(lista);pintarAmigos();pintarConvites();
+  aviso('🎉 '+nick+' entrou pra tua lista de amigos!');
+  return true;
+}
+$('amAdicionar').onclick=function(){
+  if(adicionar($('amCodigo').value,$('amApelido').value)){
+    $('amCodigo').value='';$('amApelido').value='';
+  }
+};
+$('amCodigo').addEventListener('input',function(e){
+  e.target.value=e.target.value.toUpperCase().replace(/[^A-Z2-9-]/g,'').slice(0,8);
+});
+$('amCopiar').onclick=function(){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(meuCodigo).then(
+      function(){aviso('📋 Teu código '+meuCodigo+' foi copiado!')},
+      function(){aviso('Teu código é '+meuCodigo)});
+  }else aviso('Teu código é '+meuCodigo);
+};
+$('amCompartilhar').onclick=function(){
+  compartilhar('Me adiciona no Magnata Brasil! 🎲 Meu código de amigo é '+meuCodigo
+    +'. Aí a gente joga junto quando eu criar uma sala.',
+    linkBase()+'?amigo='+encodeURIComponent(meuCodigo));
+};
+
+/* ---------- navegação: Amigos abre a tela de amigos ---------- */
+function mostrarTela(id){
+  menu.querySelectorAll('.tela').forEach(function(el){el.hidden=el.id!==id});
+  menu.hidden=false;
+}
+var amigosBtn=t0.querySelector('[data-t="t5"]');
+if(amigosBtn){
+  amigosBtn.textContent='Amigos';
+  amigosBtn.removeAttribute('data-t');
+  amigosBtn.onclick=function(){pintarAmigos();mostrarTela('t6')};
+}
+$('amVoltar').onclick=function(){if(window.tela)window.tela('t0');else mostrarTela('t0')};
+
+/* galera no mesmo aparelho: agora mora em Configuração */
+if(t1&&t5){
+  var voltarCfg=t1.querySelector('[data-t="t0"]');
+  var galera=document.createElement('button');
+  galera.className='a';galera.type='button';galera.id='amGaleraLocal';
+  galera.textContent='Galera neste aparelho';
+  galera.onclick=function(){if(window.tela)window.tela('t5')};
+  if(voltarCfg)t1.insertBefore(galera,voltarCfg);else t1.appendChild(galera);
+  var volta5=t5.querySelector('[data-t="t0"]');
+  if(volta5){volta5.dataset.t='t1';volta5.onclick=function(){if(window.tela)window.tela('t1')}}
+}
+
+/* ---------- convite pra sala (lobby online) ---------- */
+var salaAtual='';
+var conviteBox=document.createElement('div');
+conviteBox.id='amConviteBox';
+conviteBox.innerHTML='<b>Convidar amigos pra esta sala</b>'
+  +'<div id="amConviteLista"></div>'
+  +'<div class="am-row" style="margin-top:8px">'
+  +'<button class="a" id="amLinkSala" type="button">Mandar link da sala</button></div>'
+  +'<p class="am-dica">O convite chega na hora se teu amigo estiver com o app aberto. '
+  +'Se não estiver, manda o link da sala no WhatsApp 😉</p>';
+var codeBox=$('onCodeBox');
+if(codeBox&&codeBox.parentNode)codeBox.parentNode.insertBefore(conviteBox,codeBox.nextSibling);
+function pintarConvites(){
+  var lista=amigos(),box=$('amConviteLista');
+  box.innerHTML='';
+  if(!lista.length){
+    var p=document.createElement('p');p.className='am-vazio';
+    p.textContent='Você ainda não tem amigos na lista. Adiciona em Amigos no menu 👈';
+    box.appendChild(p);return;
+  }
+  lista.forEach(function(a){
+    var b=document.createElement('button');b.type='button';
+    b.textContent='🎲 Chamar '+a.nick;
+    b.onclick=function(){enviarConvite(a,b)};
+    box.appendChild(b);
+  });
+}
+function sincronizarSala(){
+  var oc=$('onCode');
+  var code=oc?normSala(oc.textContent):'';
+  var aberta=!!(codeBox&&codeBox.classList.contains('show')&&code.length===5);
+  salaAtual=aberta?code:'';
+  conviteBox.classList.toggle('show',aberta);
+  if(aberta)pintarConvites();
+}
+if(codeBox)new MutationObserver(sincronizarSala)
+  .observe(codeBox,{attributes:true,attributeFilter:['class']});
+var onCodeEl=$('onCode');
+if(onCodeEl)new MutationObserver(sincronizarSala)
+  .observe(onCodeEl,{childList:true,characterData:true,subtree:true});
+$('amLinkSala').onclick=function(){
+  if(!salaAtual){aviso('Cria a sala primeiro 😉');return}
+  compartilhar('Vem jogar Magnata Brasil comigo! 🎲 Entra na minha sala pelo link ou usa o código '+salaAtual+'.',
+    linkBase()+'?sala='+encodeURIComponent(salaAtual));
+};
+
+/* ---------- Supabase Realtime: canal do amigo ---------- */
+var sb=null,meuCanal=null,ouvindo=false,retryTimer=null;
+function clienteSb(){
+  if(sb)return sb;
+  if(window.supabase&&window.supabase.createClient){
+    sb=window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:10}}});
+  }
+  return sb;
+}
+function canalDe(codigo){return 'magnata-amigo-'+codigo.toLowerCase()}
+function ouvirConvites(){
+  if(ouvindo)return;
+  var client=clienteSb();
+  if(!client)return; /* biblioteca ainda carregando: tenta de novo já já */
+  ouvindo=true;
+  try{
+    meuCanal=client.channel(canalDe(meuCodigo),{config:{broadcast:{self:false}}});
+    meuCanal.on('broadcast',{event:'convite'},function(msg){
+      receberConvite(msg&&msg.payload);
+    });
+    meuCanal.subscribe(function(st){
+      if(st==='SUBSCRIBED'){clearTimeout(retryTimer);return}
+      if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){
+        ouvindo=false;
+        clearTimeout(retryTimer);
+        retryTimer=setTimeout(ouvirConvites,5000); /* reconexão simples */
+      }
+    });
+  }catch(e){ouvindo=false;clearTimeout(retryTimer);retryTimer=setTimeout(ouvirConvites,5000)}
+}
+var tentativas=0;
+(function esperarLib(){
+  if(window.supabase&&window.supabase.createClient){ouvirConvites();return}
+  if(tentativas++<40)setTimeout(esperarLib,500);
+})();
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden)ouvirConvites();
+});
+
+function enviarConvite(amigo,btn){
+  if(!salaAtual){aviso('Cria a sala primeiro, depois chama a galera 😉');return Promise.resolve(false)}
+  var client=clienteSb();
+  if(!client){aviso('Sem conexão agora. Manda o link da sala no WhatsApp 😉');return Promise.resolve(false)}
+  if(btn){btn.disabled=true;btn.textContent='Chamando '+amigo.nick+'...'}
+  var payload={tipo:'convite',de:meuNome(),deCodigo:meuCodigo,codigoSala:salaAtual,ts:Date.now()};
+  return new Promise(function(resolve){
+    var feito=false;
+    var ch;
+    try{ch=client.channel(canalDe(amigo.code),{config:{broadcast:{self:false}}})}
+    catch(e){terminar(false);return}
+    var timer=setTimeout(function(){terminar(false)},8000);
+    function terminar(ok){
+      if(feito)return;feito=true;clearTimeout(timer);
+      try{if(sb)sb.removeChannel(ch)}catch(e){}
+      if(btn){btn.disabled=false;btn.textContent='🎲 Chamar '+amigo.nick}
+      aviso(ok
+        ?'🎲 Convite mandado pro '+amigo.nick+'! Se ele estiver com o app aberto, já aparece na tela dele.'
+        :'Não consegui mandar agora 😅 Tenta o link da sala no WhatsApp.');
+      resolve(ok);
+    }
+    ch.subscribe(function(st){
+      if(st==='SUBSCRIBED'){
+        try{
+          var p=ch.send({type:'broadcast',event:'convite',payload:payload});
+          if(p&&p.then)p.then(function(){terminar(true)},function(){terminar(false)});
+          else setTimeout(function(){terminar(true)},400);
+        }catch(e){terminar(false)}
+      }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')terminar(false);
+    });
+  });
+}
+
+/* ---------- receber convite ---------- */
+var modal=document.createElement('div');modal.id='amModal';
+modal.innerHTML='<div class="am-cartao" role="dialog" aria-modal="true" aria-labelledby="amModalTitulo">'
+  +'<h3 id="amModalTitulo"></h3><p id="amModalTexto"></p>'
+  +'<button class="a" id="amEntrar" type="button">Entrar na sala</button>'
+  +'<button class="a" id="amAgoraNao" type="button">Agora não</button></div>';
+document.body.appendChild(modal);
+var convitePendente=null,ultimos={};
+function fecharModal(){modal.classList.remove('show');convitePendente=null}
+$('amAgoraNao').onclick=fecharModal;
+$('amEntrar').onclick=function(){
+  if(!convitePendente){fecharModal();return}
+  var code=convitePendente.codigoSala;
+  fecharModal();
+  entrarNaSala(code);
+};
+function entrarNaSala(code){
+  code=normSala(code);
+  if(code.length!==5)return false;
+  var campo=$('code');if(campo)campo.value=code;
+  if(window.tela)window.tela('t3');
+  menu.hidden=false;
+  var me=$('me');
+  if(me&&limpo(me.value,14)){
+    var join=$('join');if(join)join.click();
+  }else if(me){
+    aviso('Escreve teu apelido e toca em Entrar e jogar 🎲');
+    setTimeout(function(){try{me.focus()}catch(e){}},60);
+  }
+  return true;
+}
+function receberConvite(payload){
+  if(!payload||typeof payload!=='object'||payload.tipo!=='convite')return false;
+  var de=limpo(payload.de,20)||'Um amigo';
+  var deCodigo=normAmigo(payload.deCodigo);
+  var sala=normSala(payload.codigoSala);
+  if(sala.length!==5)return false;
+  if(deCodigo&&deCodigo===meuCodigo)return false; /* convite meu pra mim mesmo: ignora */
+  var ts=+payload.ts||0,agora=Date.now();
+  if(ts&&agora-ts>120000)return false; /* convite velho (mais de 2 min): expirou */
+  var chave=(deCodigo||de)+':'+sala;
+  if(ultimos[chave]&&agora-ultimos[chave]<15000)return false; /* anti-spam */
+  ultimos[chave]=agora;
+  /* se o remetente é amigo conhecido, mostra o apelido que a pessoa deu */
+  if(deCodigo){
+    var conhecido=amigos().filter(function(a){return a.code===deCodigo})[0];
+    if(conhecido)de=conhecido.nick;
+  }
+  convitePendente={de:de,codigoSala:sala};
+  $('amModalTitulo').textContent='🎲 '+de+' te chamou pra jogar Magnata!';
+  $('amModalTexto').textContent='Sala '+sala+' — bora? Se a sala já tiver fechado, o jogo avisa sem travar.';
+  modal.classList.add('show');
+  try{if(navigator.vibrate)navigator.vibrate(120)}catch(e){}
+  return true;
+}
+
+/* ---------- link de convite: ?sala=CODIGO e ?amigo=MAG-XXXX ---------- */
+try{
+  var params=new URLSearchParams(location.search);
+  var salaLink=normSala(params.get('sala'));
+  var amigoLink=normAmigo(params.get('amigo'));
+  if(amigoLink&&amigoLink!==meuCodigo){
+    mostrarTela('t6');pintarAmigos();
+    $('amCodigo').value=amigoLink;
+    aviso('🎲 Código '+amigoLink+' já preenchido: dá um apelido e toca em Adicionar amigo.');
+  }else if(salaLink.length===5){
+    var campoSala=$('code');if(campoSala)campoSala.value=salaLink;
+    if(window.tela)window.tela('t3');
+    menu.hidden=false;
+    aviso('🎲 Sala '+salaLink+' preenchida! Escreve teu apelido e toca em Entrar e jogar.');
+  }
+}catch(e){}
+
+pintarAmigos();pintarConvites();sincronizarSala();
+window.__MagnataAmigos={
+  meuCodigo:function(){return meuCodigo},
+  amigos:amigos,adicionar:adicionar,normAmigo:normAmigo,
+  receberConvite:receberConvite,enviarConvite:enviarConvite,
+  entrarNaSala:entrarNaSala,mostrarTela:mostrarTela,
+  salaAtual:function(){return salaAtual}
+};
+})();
+</script>
 </body></html>
