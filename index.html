@@ -511,7 +511,7 @@ function answer(ok){const t=tr;tr=null;sq++;if(ok){P[cur].m-=t.cash;P[t.to].m+=t
 const nivel=()=>({facil:[500,600,1],dificil:[0,50,1.6]})[$('dif').value]||[100,200,1.2];
 function draw(){const pp=$('pop');if(pp.dataset.hold){pp.hidden=true;delete pp.dataset.hold}
 B.forEach((s,i)=>{const o=own[i];cells[i].innerHTML=(s.t=='s'?'<i class="'+(i<10?'t':i<20?'r':i<30?'b':'l')+'" style="background:'+G[s.g]+'">'+s.p+'</i>':'')+'<b>'+short(s,i)+'</b>'+(h[i]?'<div class="hs '+(i<10?'t':i<20?'r':i<30?'b':'l')+'">'+(h[i]==5?casa('hotel'):casa('casa').repeat(h[i]))+'</div>':'')+'<div class="p">'+P.map((p,k)=>!p.out&&p.pos==i?'<span class="'+(k==cur?'atual':'')+'" style="border-color:'+PC[k]+'" title="'+PZ[p.pc][1]+'"><em>'+PZ[p.pc][0]+'</em></span>':'').join('')+'</div>'});
-$('players').innerHTML='<b>Jogadores</b>'+P.map((p,k)=>'<div class="'+(k==cur?'vez':'')+'" style="opacity:'+(p.out?.4:1)+'"><b style="color:'+PC[k]+'">●</b> <span class="pz">'+PZ[p.pc][0]+'</span> '+p.n+': R$'+p.m+(p.jail?' (preso)':'')+dividas(p).map(d=>' · deve R$'+d.v+' a '+P[d.to].n).join('')+'<br><small>'+B.map((s,i)=>own[i]===k?s.n:'').filter(Boolean).join(', ')+'</small></div>').join('');
+$('players').innerHTML='<b>Jogadores</b>'+P.map((p,k)=>'<div class="'+(k==cur?'vez':'')+'" style="opacity:'+(p.out?.4:1)+'"><b style="color:'+PC[k]+'">●</b> <span class="pz">'+PZ[p.pc][0]+'</span> '+p.n+': R$'+p.m+(p.jail?' (preso)':'')+((p.bankDebt||0)>0?' · 🏦 deve R$'+p.bankDebt+' ao banco':'')+dividas(p).map(d=>' · deve R$'+d.v+' a '+P[d.to].n).join('')+'<br><small>'+B.map((s,i)=>own[i]===k?s.n:'').filter(Boolean).join(', ')+'</small></div>').join('');
 $('log').innerHTML=logs.join('<br>')||'As jogadas aparecem aqui.';
 const p=P[cur],a=$('acts');a.innerHTML='';clearTimeout(timer);if(phase=='trade'&&tr){if(NET&&NET.live)push();return askDeal(a)}if(NET&&NET.live){push();if(cur!==NET.me&&phase!='over'){a.textContent='Aguardando '+p.n+'…';return}}
 if(phase=='over')return;
@@ -628,7 +628,7 @@ if(!(v>0))return say('Digite um valor maior que zero.');if(v>P[de].m)return say(
 P[de].m-=v;P[para].m+=v;(P[para].dv=P[para].dv||[]).push({to:de,v});log(P[de].n+' emprestou R$'+v+' a '+P[para].n);e.hidden=true;draw()}}
 function dividas(p){return(p.dv||[]).filter(d=>d.v>0&&!P[d.to].out)}
 function quitar(p,d){const v=Math.min(p.m,d.v);p.m-=v;P[d.to].m+=v;d.v-=v;log(p.n+' pagou R$'+v+' a '+P[d.to].n)}
-function falir(){const p=P[cur];B.forEach((s,i)=>{if(own[i]===cur){delete own[i];h[i]=0}});p.m=0;p.out=true;p.jail=0;p.dv=[];log(p.n+' declarou falência');say(p.n+' faliu.');after()}
+function falir(){const p=P[cur];B.forEach((s,i)=>{if(own[i]===cur){delete own[i];h[i]=0}});p.m=0;p.out=true;p.jail=0;p.dv=[];p.bankDebt=0;log(p.n+' declarou falência');say(p.n+' faliu.');after()}
 function next(){if(!dbl){do cur=(cur+1)%P.length;while(P[cur].out)}phase='roll';say('Vez de '+P[cur].n);if(!P[cur].ai&&window.sfx)sfx.turn();draw()}
 var bonus;$('pc').innerHTML=opts(2);
 function bon(){$('bon').innerHTML=PZ.map((z,i)=>'<button aria-pressed="'+(+$('pc').value==i)+'" data-i="'+i+'"><span>'+z[0]+'</span>'+z[1]+'</button>').join('')}
@@ -1063,7 +1063,7 @@ themeBtn.onclick=()=>{
 function netWorth(k){
   const p=P[k];let v=p.m;
   B.forEach((s,i)=>{if(own[i]===k){v+=s.p||0;if(h[i])v+=h[i]*(HC[s.g]||0)}});
-  v-=dividas(p).reduce((a,d)=>a+d.v,0);
+  v-=dividas(p).reduce((a,d)=>a+d.v,0);v-=Math.max(0,Math.min(5000,+p.bankDebt||0));
   return v;
 }
 function paintPanels(){
@@ -1081,7 +1081,7 @@ function paintPanels(){
       '<div class="rank-head"><span><b style="color:'+PC[r.k]+'">●</b> '+PZ[r.p.pc][0]+' '+r.p.n+(r.p.out?' (faliu)':'')+'</span>'+
       '<span class="val">'+fmt(r.w)+'</span></div>'+
       '<div class="rank-bar"><i style="width:'+Math.max(2,r.w/max*100)+'%;background:'+PC[r.k]+'"></i></div>'+
-      '<div class="rank-sub">Dinheiro '+fmt(r.p.m)+' · '+r.props+(r.props===1?' propriedade':' propriedades')+'</div></div>'
+      '<div class="rank-sub">Dinheiro '+fmt(r.p.m)+((r.p.bankDebt||0)>0?' · 🏦 deve '+fmt(r.p.bankDebt)+' ao banco':'')+' · '+r.props+(r.props===1?' propriedade':' propriedades')+'</div></div>'
     ).join('');
     if(leader&&leader.k!==lastLeader){
       if(lastLeader>=0)announce(leader.p.n+' assumiu a liderança com '+fmt(leader.w)+' de patrimônio.');
@@ -1117,7 +1117,7 @@ function readSave(){
     if(!d||d.v!==1||!Array.isArray(d.P)||d.P.length<2||d.P.length>8)throw 0;
     const players=d.P.map(p=>({n:clean(p.n).slice(0,14)||'Jogador',pc:Math.abs(p.pc|0)%8,
       ai:!!p.ai,m:Math.max(0,+p.m||0),pos:Math.abs(p.pos|0)%40,jail:Math.max(0,p.jail|0),out:!!p.out,
-      dv:Array.isArray(p.dv)?p.dv.filter(x=>x&&+x.v>0).map(x=>({to:x.to|0,v:+x.v})):[]}));
+      bankDebt:Math.max(0,Math.min(5000,Math.floor(+p.bankDebt)||0)),dv:Array.isArray(p.dv)?p.dv.filter(x=>x&&+x.v>0).map(x=>({to:x.to|0,v:+x.v})):[]}));
     if(players.filter(p=>!p.out).length<1)throw 0;
     const ownOk={};
     if(d.own&&typeof d.own==='object')for(const k in d.own){
@@ -1217,7 +1217,7 @@ function showVictory(){
     '<button class="a" id="maxToMenu">🏠 Menu</button>','Fim da partida');
   $x('maxRematch').onclick=()=>{
     closeModal();clearSave();
-    P.forEach(p=>{p.m=stats.initialCash;p.pos=0;p.jail=0;p.out=false;p.dv=[]});
+    P.forEach(p=>{p.m=stats.initialCash;p.pos=0;p.jail=0;p.out=false;p.dv=[];p.bankDebt=0});
     own={};h=Array(40).fill(0);cur=0;dbl=0;phase='roll';logs=[];tr=null;
     stats=freshStats(stats.initialCash);started=true;
     prevMoney=P.map(p=>p.m);prevPos=P.map(p=>p.pos);prevPhase='roll';lastLeader=-1;
@@ -1555,7 +1555,7 @@ function syncNET(){
 function snapshot(){
   const b=bridge();
   return{P:P.map(p=>({n:p.n,pc:p.pc,ai:!!p.ai,m:p.m,pos:p.pos,jail:p.jail||0,out:!!p.out,
-      dv:(p.dv||[]).map(d=>({to:d.to,v:d.v}))})),
+      bankDebt:Math.max(0,Math.min(5000,Math.floor(+p.bankDebt)||0)),dv:(p.dv||[]).map(d=>({to:d.to,v:d.v}))})),
     own:Object.assign({},own),h:h.slice(),cur,phase,dbl,logs:logs.slice(),D:D.slice(),
     rule,bonus,tr:tr?Object.assign({},tr):null,sq,roll:roll||0,msg:$o('msg').textContent,
     auc:b?b.getAuc():null,stats:b?b.getStats():null};
@@ -1569,7 +1569,7 @@ function sanitizeState(d,meta){
     return{n:m?m.name:(clean(p&&p.n).slice(0,14)||'Jogador'),
       pc:m?m.pc:clamp(p&&p.pc,0,7),ai:m?!!m.bot:!!(p&&p.ai),
       m:clamp(p&&p.m,0,999999),pos:clamp(p&&p.pos,0,39),
-      jail:clamp(p&&p.jail,0,9),out:!!(p&&p.out),
+      jail:clamp(p&&p.jail,0,9),out:!!(p&&p.out),bankDebt:clamp(p&&p.bankDebt,0,5000),
       dv:Array.isArray(p&&p.dv)?p.dv.filter(x=>x&&+x.v>0&&x.to>=0&&x.to<n&&x.to!==i)
         .slice(0,8).map(x=>({to:x.to|0,v:clamp(x.v,0,999999)})):[]};
   });
@@ -2270,7 +2270,7 @@ function beginOnline(){
     O.roster.push({name:'Computador '+(i+1),pc:freePc(O.roster,i+3),
       bot:true,online:true,token:'',conn:null});
   }
-  P=O.roster.map(r=>({n:r.name,pc:r.pc,ai:!!r.bot,m:1500,pos:0,jail:0,out:false,dv:[]}));
+  P=O.roster.map(r=>({n:r.name,pc:r.pc,ai:!!r.bot,m:1500,pos:0,jail:0,out:false,dv:[],bankDebt:0}));
   own={};h=Array(40).fill(0);cur=0;dbl=0;phase='roll';logs=[];tr=null;
   bonus=200;rule=$o('rule').value;roll=0;
   O.started=true;O.myIndex=0;O.seq=1;O.lastHash='';
@@ -2568,6 +2568,306 @@ window.__MagnataOnline={
   }
 };
 syncNET();
+})();
+</script>
+
+<style id="magnata-anim-banco">
+/* ===== Animação casa a casa + empréstimo do banco ===== */
+.c.mb-step{outline:4px solid #2448a8!important;outline-offset:-4px;z-index:7;filter:brightness(1.18)}
+.c.mb-final{outline:4px solid #f4c430!important;outline-offset:-4px;z-index:7;animation:mbFinal .45s ease-in-out 2}
+@keyframes mbFinal{50%{filter:brightness(1.35);transform:scale(1.07)}}
+.c .p span.mb-hop{animation:mbHop .3s cubic-bezier(.2,1.6,.4,1)}
+@keyframes mbHop{40%{transform:translateY(-11px) scale(1.22)}}
+#mbSkip{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:65;display:none;
+  min-height:48px;padding:12px 22px;border:0;border-radius:999px;cursor:pointer;
+  font:800 15px system-ui,sans-serif;color:#4a3200;
+  background:linear-gradient(180deg,#ffdf7e,#f4c430);box-shadow:0 5px 0 #9a6b08,0 14px 26px rgba(0,0,0,.45)}
+#mbSkip.show{display:block}
+#mbBankModal{position:fixed;inset:0;z-index:66;display:none;align-items:center;justify-content:center;
+  background:rgba(4,18,22,.74);backdrop-filter:blur(6px);padding:14px;overflow:auto}
+#mbBankModal.show{display:flex}
+.mb-bank-card{width:min(520px,96vw);max-height:92dvh;overflow:auto;border-radius:24px;padding:22px;
+  background:linear-gradient(165deg,#fffbe9,#e9f7d9 55%,#cdeed3);color:#14261e;text-align:center;
+  border:3px solid rgba(255,255,255,.85);box-shadow:0 30px 60px rgba(0,0,0,.55)}
+.mb-bank-card h2{margin:0 0 8px;font:900 clamp(26px,6vw,38px)/1.1 Georgia,serif;color:#0b4d2a}
+.mb-debt{font:900 clamp(20px,5vw,28px) Georgia,serif;color:#c8102e;margin:8px 0}
+.mb-limitbar{height:16px;border-radius:999px;background:rgba(20,38,30,.15);overflow:hidden;margin:8px 0 14px}
+.mb-limitbar i{display:block;height:100%;background:linear-gradient(90deg,#17a34a,#f4c430,#c8102e);transition:width .4s}
+.mb-quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.mb-quick button{min-height:50px;padding:12px 18px}
+.mb-bank-card input{width:min(220px,80%);text-align:center;font-size:20px;font-weight:800}
+.mb-bank-card button.a{margin:5px;min-height:52px}
+@media(prefers-reduced-motion:reduce){
+  .c.mb-final{animation:none}.c .p span.mb-hop{animation:none}
+}
+</style>
+<script>
+/* ===== Magnata Brasil — andar casa a casa + empréstimo do banco (máx. R$5.000) ===== */
+(function(){
+"use strict";
+const $b=id=>document.getElementById(id);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LIMIT=5000;
+const fmt=v=>'R$'+Math.round(v).toLocaleString('pt-BR');
+const vibrate=p=>{try{if(!reduced&&navigator.vibrate)navigator.vibrate(p)}catch(e){}};
+const debtOf=p=>Math.max(0,Math.min(LIMIT,Math.floor(+p.bankDebt)||0));
+function normalize(){if(!window.P&&typeof P==='undefined')return;
+  try{P.forEach(p=>{p.bankDebt=debtOf(p);if(!Array.isArray(p.dv))p.dv=[]})}catch(e){}}
+
+/* ---------- botão pular + modal do banco ---------- */
+const skipBtn=document.createElement('button');
+skipBtn.id='mbSkip';skipBtn.type='button';skipBtn.textContent='⏭ Pular animação';
+document.body.appendChild(skipBtn);
+const modal=document.createElement('div');
+modal.id='mbBankModal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+document.body.appendChild(modal);
+modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('show')});
+
+/* ---------- animação casa a casa ---------- */
+let animating=false,skipAnim=false,stepOverride=0,prevPosAnim=null,trailTimers=[];
+skipBtn.onclick=()=>{skipAnim=true};
+function stepMs(p){
+  if(stepOverride)return stepOverride;
+  if(reduced)return 35;
+  if(p&&p.ai){const v=+$b('vel').value||900;return v<=350?170:v>=1800?380:260}
+  return 300;
+}
+function highlight(i,final){
+  cells.forEach(c=>c.classList.remove('mb-step','mb-final'));
+  const cell=cells[i];if(!cell)return;
+  cell.classList.add(final?'mb-final':'mb-step');
+  const tok=cell.querySelector('.p span.atual')||cell.querySelector('.p span');
+  if(tok&&!reduced){tok.classList.remove('mb-hop');void tok.offsetWidth;tok.classList.add('mb-hop')}
+  try{
+    const r=cell.getBoundingClientRect();
+    if(r.bottom<70||r.top>innerHeight-90||r.right<0||r.left>innerWidth)
+      cell.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center',inline:'center'});
+  }catch(e){}
+}
+function passoFx(){
+  try{if(window.sfx&&sfx.passo)sfx.passo()}catch(e){}
+  vibrate(8);
+}
+const origMove=move;
+move=function(n){
+  const p=P[cur];
+  n=Math.trunc(n)||0;
+  if(!n||animating||p.out){if(!animating)return advance(0);return}
+  const from=p.pos,dir=Math.sign(n),steps=Math.abs(n);
+  const passStart=n>0&&from+n>=40;
+  animating=true;skipAnim=false;
+  phase='anim';
+  say('🚶 '+p.n+(n>0?' andando ':' voltando ')+steps+(steps===1?' casa…':' casas…'));
+  draw();highlight(from,false);
+  skipBtn.classList.add('show');
+  let k=0;
+  const finish=()=>{
+    skipBtn.classList.remove('show');
+    p.pos=(from+n+80)%40;
+    if(passStart){p.m+=bonus;log(p.n+' recebeu R$'+bonus+' no Ponto de Partida')}
+    animating=false;
+    draw();highlight(p.pos,true);passoFx();vibrate(25);
+    setTimeout(()=>{cells.forEach(c=>c.classList.remove('mb-step','mb-final'));land()},
+      reduced?40:380);
+  };
+  const step=()=>{
+    if(skipAnim)return finish();
+    k++;
+    p.pos=(from+dir*k+80)%40;
+    draw();highlight(p.pos,k===steps);passoFx();
+    if(k>=steps){
+      skipBtn.classList.remove('show');
+      if(passStart){p.m+=bonus;log(p.n+' recebeu R$'+bonus+' no Ponto de Partida')}
+      animating=false;vibrate(25);
+      setTimeout(()=>{cells.forEach(c=>c.classList.remove('mb-step','mb-final'));land()},
+        reduced?40:380);
+      return;
+    }
+    setTimeout(step,stepMs(p));
+  };
+  setTimeout(step,stepMs(p));
+};
+/* cadeia: estado muda na hora (não dessincroniza), visual pulsa na cadeia */
+const origJail=jail;
+jail=function(){
+  const p=P[cur],from=p.pos;
+  origJail();
+  setTimeout(()=>{draw();highlight(10,true);vibrate([70,40,70]);
+    try{cells[10].scrollIntoView({behavior:reduced?'auto':'smooth',block:'center',inline:'center'})}catch(e){}
+  },reduced?30:220);
+  if(from!==10)highlight(from,false);
+};
+
+/* ---------- empréstimo do banco ---------- */
+function canUseBank(k){
+  normalize();
+  const p=P&&P[k];
+  if(!p||p.ai||p.out||k!==cur)return false;
+  if(!['roll','buy','build'].includes(phase))return false;
+  if(typeof NET!=='undefined'&&NET&&NET.live&&k!==NET.me)return false;
+  return true;
+}
+function takeLoan(k,v,quiet){
+  normalize();
+  const p=P[k];v=Math.floor(+v);
+  if(!p||p.out||!(v>0))return false;
+  if(k!==cur&&!quiet)return false;
+  if(debtOf(p)+v>LIMIT){
+    if(!quiet)say('🏦 O banco empresta no máximo '+fmt(LIMIT)+' no total. Você já deve '+
+      fmt(debtOf(p))+', então pode pegar só mais '+fmt(LIMIT-debtOf(p))+'.');
+    return false;
+  }
+  p.m+=v;p.bankDebt=debtOf(p)+v;
+  log(p.n+' pegou '+fmt(v)+' emprestado do banco (deve '+fmt(p.bankDebt)+' de '+fmt(LIMIT)+')');
+  if(!quiet)say('🏦 '+p.n+' pegou '+fmt(v)+' do banco. Dívida: '+fmt(p.bankDebt)+' de '+fmt(LIMIT)+'.');
+  try{if(window.sfx&&sfx.coin)sfx.coin()}catch(e){}
+  vibrate(40);
+  return true;
+}
+function payBank(k,v,quiet){
+  normalize();
+  const p=P[k];v=Math.floor(+v);
+  if(!p||!(v>0)||debtOf(p)<=0)return false;
+  v=Math.min(v,debtOf(p),p.m);
+  if(v<=0){if(!quiet)say('Você não tem dinheiro agora para pagar o banco.');return false}
+  p.m-=v;p.bankDebt=debtOf(p)-v;
+  log(p.n+' pagou '+fmt(v)+' ao banco'+(p.bankDebt?' (ainda deve '+fmt(p.bankDebt)+')':' e quitou a dívida! 🎉'));
+  if(!quiet)say(p.bankDebt?'🏦 Você pagou '+fmt(v)+'. Ainda deve '+fmt(p.bankDebt)+' ao banco.'
+    :'🎉 Dívida com o banco quitada!');
+  try{if(window.sfx&&sfx.coin)sfx.coin()}catch(e){}
+  vibrate(40);
+  return true;
+}
+function openBank(){
+  const k=cur;
+  if(!canUseBank(k)){say('🏦 O empréstimo do banco é na sua vez de jogar.');return}
+  const p=P[k],debt=debtOf(p),avail=LIMIT-debt;
+  modal.innerHTML='<div class="mb-bank-card"><h2>🏦 Empréstimo do banco</h2>'+
+    '<p>'+p.n+', seu dinheiro: <b>'+fmt(p.m)+'</b></p>'+
+    '<div class="mb-debt">Você deve ao banco: '+fmt(debt)+' / limite '+fmt(LIMIT)+'</div>'+
+    '<div class="mb-limitbar"><i style="width:'+(debt/LIMIT*100)+'%"></i></div>'+
+    '<p class="max-note"><b>Sem juros!</b> Você pode dever no máximo <b>'+fmt(LIMIT)+'</b> ao banco. '+
+    'A dívida diminui seu patrimônio no ranking. Pague quando puder.</p>'+
+    (avail>0?'<p><b>Quanto você quer pegar?</b> (pode pegar até '+fmt(avail)+')</p>'+
+      '<div class="mb-quick">'+[100,250,500,1000].filter(v=>v<=avail)
+        .map(v=>'<button class="a" data-mb-take="'+v+'">'+fmt(v)+'</button>').join('')+'</div>'+
+      '<label>Outro valor R$ <input id="mbVal" type="number" min="1" max="'+avail+'" step="10" inputmode="numeric" value="'+Math.min(500,avail)+'"></label><br>'+
+      '<button class="a" id="mbTake">✅ Pegar empréstimo</button>'
+      :'<p><b>Você já pegou o máximo ('+fmt(LIMIT)+').</b> Pague um pouco para poder pegar de novo.</p>')+
+    (debt>0?'<hr><p><b>Pagar a dívida</b> (você tem '+fmt(p.m)+')</p>'+
+      '<div class="mb-quick">'+[100,250,500].filter(v=>v<=Math.min(debt,p.m))
+        .map(v=>'<button class="a" data-mb-pay="'+v+'">Pagar '+fmt(v)+'</button>').join('')+
+      (p.m>0?'<button class="a" id="mbPayAll">💸 Pagar tudo ('+fmt(Math.min(debt,p.m))+')</button>':'')+'</div>'
+      :'')+
+    '<br><button class="a" id="mbClose">Voltar ao jogo</button></div>';
+  modal.classList.add('show');
+  $b('mbClose').onclick=()=>modal.classList.remove('show');
+  const doTake=v=>{
+    v=Math.floor(+v);
+    if(!(v>0)){say('Digite um valor maior que zero.');return}
+    if(v>avail){say('🏦 Passou do limite! Você só pode pegar mais '+fmt(avail)+' (máximo '+fmt(LIMIT)+' no total).');return}
+    if(!confirm('Pegar '+fmt(v)+' emprestado do banco?\nVocê vai dever '+fmt(debt+v)+' de '+fmt(LIMIT)+', sem juros.'))return;
+    if(takeLoan(k,v)){modal.classList.remove('show');draw()}
+  };
+  const doPay=v=>{
+    v=Math.min(Math.floor(+v),debt,p.m);
+    if(!(v>0)){say('Você não tem dinheiro agora para pagar o banco.');return}
+    if(!confirm('Pagar '+fmt(v)+' ao banco?'))return;
+    if(payBank(k,v)){modal.classList.remove('show');draw()}
+  };
+  modal.querySelectorAll('[data-mb-take]').forEach(b=>b.onclick=()=>doTake(+b.dataset.mbTake));
+  modal.querySelectorAll('[data-mb-pay]').forEach(b=>b.onclick=()=>doPay(+b.dataset.mbPay));
+  if($b('mbTake'))$b('mbTake').onclick=()=>doTake($b('mbVal').value);
+  if($b('mbPayAll'))$b('mbPayAll').onclick=()=>doPay(Math.min(debt,p.m));
+}
+
+/* botão na barra de ferramentas */
+const toolbar=$b('toolbar');
+let bankBtn=null;
+if(toolbar){
+  bankBtn=document.createElement('button');
+  bankBtn.className='a';bankBtn.type='button';bankBtn.id='mbBankBtn';
+  bankBtn.textContent='🏦 Empréstimo do banco';
+  bankBtn.onclick=openBank;
+  toolbar.appendChild(bankBtn);
+}
+function paintBankBtn(){
+  const ok=canUseBank(cur);
+  if(bankBtn){
+    bankBtn.disabled=!ok;bankBtn.style.opacity=ok?'1':'.55';
+    bankBtn.title=ok?'Pegue até '+fmt(LIMIT)+' emprestado do banco, sem juros'
+      :'Na sua vez, pegue empréstimo do banco aqui (máximo '+fmt(LIMIT)+')';
+  }
+  /* botão também nas ações da vez */
+  const acts=$b('acts');
+  if(ok&&acts&&!acts.querySelector('#mbBankAct')){
+    const b=document.createElement('button');
+    b.className='a';b.type='button';b.id='mbBankAct';
+    const debt=debtOf(P[cur]);
+    b.textContent='🏦 Empréstimo do banco'+(debt?' (deve '+fmt(debt)+')':'');
+    b.onclick=openBank;
+    acts.appendChild(b);
+  }
+}
+
+/* computador usa o banco com juízo, respeitando o teto */
+const origPay=pay;
+pay=function(k,v,to){
+  const p=P[k];
+  if(p&&p.ai&&!p.out&&p.m<v){
+    const need=Math.min(v-p.m,LIMIT-debtOf(p));
+    if(need>0)takeLoan(k,need,true);
+  }
+  origPay(k,v,to);
+  if(p&&p.out)p.bankDebt=0;
+};
+const origBot=bot;
+bot=function(){
+  const p=P[cur];
+  if(p&&p.ai&&phase==='roll'&&!p.out){
+    if(debtOf(p)>0&&p.m>1200)payBank(cur,Math.min(debtOf(p),p.m-800),true);
+    else if(p.m<150&&debtOf(p)<LIMIT&&B.some((s,i)=>own[i]===cur))
+      takeLoan(cur,Math.min(500,LIMIT-debtOf(p)),true);
+  }
+  origBot();
+};
+
+/* ---------- draw: normalizar dívida, botão e trilha de quem anda ---------- */
+const prevDraw2=draw;
+draw=function(){
+  normalize();
+  const before=prevPosAnim?prevPosAnim.slice():null;
+  prevDraw2();
+  paintBankBtn();
+  if(!P){prevPosAnim=null;return}
+  const menuOpen=!$b('menu').hidden;
+  if(before&&!menuOpen&&!animating){
+    P.forEach((p,k)=>{
+      const a=before[k],z=p.pos;
+      if(a==null||a===z||p.out)return;
+      /* quem assiste (online/computador) vê a trilha casa a casa */
+      trailTimers.forEach(clearTimeout);trailTimers=[];
+      const fwd=(z-a+40)%40,back=(a-z+40)%40;
+      const dir=fwd<=12?1:-1,steps=dir>0?fwd:back;
+      if(steps>0&&steps<=12){
+        for(let s=1;s<=steps;s++){
+          trailTimers.push(setTimeout(()=>{
+            highlight((a+dir*s+80)%40,s===steps);passoFx();
+            if(s===steps)setTimeout(()=>cells.forEach(c=>c.classList.remove('mb-step','mb-final')),700);
+          },s*(reduced?30:190)));
+        }
+      }else highlight(z,true);
+    });
+  }
+  prevPosAnim=P.map(p=>p.pos);
+};
+
+window.__MagnataAnimBanco={
+  LIMIT,takeLoan,payBank,openBank,debtOf,
+  isAnimating:()=>animating,
+  setStepMs:v=>{stepOverride=Math.max(0,v|0)}
+};
 })();
 </script>
 
