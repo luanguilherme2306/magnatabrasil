@@ -3408,4 +3408,137 @@ if(t0){
 window.__menuInicial={sync:sync};
 })();
 </script>
+
+<style id="menu-4-botoes-css">
+/* ===== Menu inicial com só 4 botões: Jogar / Amigos / Partida online / Configuração ===== */
+#menu #t0{gap:12px}
+#menu #t0 .a{min-height:64px;font-size:20px;font-weight:800;border-radius:16px;padding:16px}
+#menu #play{background:#c8102e;border-color:#5f0817;box-shadow:0 6px 0 #5f0817,0 14px 22px rgba(0,0,0,.3);font-size:24px}
+#menu #t0 .a[data-t="t5"]{background:#d97706;color:#fff;border-color:#7c4203;box-shadow:0 6px 0 #7c4203,0 12px 20px rgba(0,0,0,.28)}
+#menu #t0 .a[data-t="t3"]{background:#2456a6;color:#fff;border-color:#122f5c;box-shadow:0 6px 0 #122f5c,0 12px 20px rgba(0,0,0,.28)}
+#menu #t0 .a[data-t="t1"]{background:#6d4c9f;color:#fff;border-color:#3c2760;box-shadow:0 6px 0 #3c2760,0 12px 20px rgba(0,0,0,.28)}
+#menu #t0 .a:active{transform:translateY(3px)}
+#menu .tela .a[data-t="t4"]{background:#177245;border-color:#0a3520;box-shadow:0 4px 0 #0a3520}
+#menu #t1 #cont{background:#c8102e;border-color:#5f0817;box-shadow:0 4px 0 #5f0817}
+#menu #t1 .aj-proxy{background:#fffdf4;color:#24351f;border-color:#24351f;box-shadow:0 4px 0 #24351f}
+</style>
+<script id="menu-4-botoes-js">
+/* Menu inicial do jeito que o Luan pediu: só Jogar, Amigos, Partida
+   online e Configuração. Sem escolher peão e sem a faixa dos rivais
+   no menu. Nada se perdeu — peão, continuar/apagar partida salva,
+   contra os rivais, montar do meu jeito, instalar o app, tema e sons
+   moram dentro de "Configuração". Só reorganização de tela. */
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var menu=$('menu'),t0=$('t0'),t1=$('t1');
+if(!menu||!t0||!t1)return;
+function irPara(t){window.tela(t)}
+var voltarConfig=t1.querySelector('[data-t="t0"]');
+function porNaConfig(el){if(!el)return;if(voltarConfig)t1.insertBefore(el,voltarConfig);else t1.appendChild(el)}
+var h1=t1.querySelector('h2');if(h1)h1.textContent='Configuração';
+
+/* --- tira do menu a faixa dos rivais e a dica --- */
+var strip=t0.querySelector('.rivais-strip');if(strip)strip.remove();
+var dica=t0.querySelector('.menu-dica');if(dica)dica.remove();
+
+/* --- opções que saíram do menu vão para Configuração --- */
+var bon=$('bon');
+var bonLabel=null;
+t0.querySelectorAll('b').forEach(function(b){if(/peão/i.test(b.textContent))bonLabel=b});
+if(bonLabel){bonLabel.textContent='Escolhe teu peão 👇';porNaConfig(bonLabel)}
+porNaConfig(bon);
+
+var cont=$('cont');
+if(cont)cont.textContent='Continuar partida salva';
+porNaConfig(cont);
+var apagar=null;
+t0.querySelectorAll('button').forEach(function(b){if(/Apagar partida salva/i.test(b.textContent))apagar=b});
+porNaConfig(apagar);
+
+function botaoTela(texto,destino){
+  var b=document.createElement('button');
+  b.className='a';b.type='button';b.dataset.t=destino;b.textContent=texto;
+  b.onclick=function(){irPara(destino)};
+  return b;
+}
+porNaConfig(botaoTela('Contra os rivais','t4'));
+var meuJeito=t0.querySelector('[data-t="t2"]');
+if(meuJeito){meuJeito.textContent='Montar a partida do meu jeito';porNaConfig(meuJeito)}
+
+/* contra os rivais e meu jeito voltam para Configuração;
+   Amigos e Partida online voltam direto pro menu */
+['t2','t4'].forEach(function(id){
+  var telaEl=$(id);if(!telaEl)return;
+  telaEl.querySelectorAll('[data-t="t0"]').forEach(function(b){b.dataset.t='t1'});
+});
+
+/* --- Configuração recebe instalar o app, tema e sons --- */
+function proxy(id,origId){
+  var orig=$(origId);if(!orig)return;
+  var b=document.createElement('button');
+  b.className='a aj-proxy';b.type='button';b.id=id;
+  var sync=function(){b.textContent=orig.textContent};
+  sync();
+  b.onclick=function(){orig.click();setTimeout(sync,0)};
+  porNaConfig(b);
+}
+proxy('ajTema','maxTheme');
+proxy('ajMusica','mus');
+proxy('ajEfeitos','sfxBtn');
+proxy('ajComentarios','humNarrBtn');
+var inst=$('pwaInstall'),help=$('pwaHelp');
+if(inst){inst.textContent='Instalar o app no celular';porNaConfig(inst)}
+porNaConfig(help);
+
+/* --- menu inicial: só os 4 botões, nesta ordem --- */
+var play=$('play');
+var amigosBtn=t0.querySelector('[data-t="t5"]');
+var onlineBtn=t0.querySelector('[data-t="t3"]');
+var configBtn=t0.querySelector('[data-t="t1"]');
+if(play){play.textContent='Jogar';t0.appendChild(play)}
+if(amigosBtn){amigosBtn.textContent='Amigos';t0.appendChild(amigosBtn)}
+if(onlineBtn){onlineBtn.textContent='Partida online';t0.appendChild(onlineBtn)}
+if(configBtn){configBtn.textContent='Configuração';t0.appendChild(configBtn)}
+
+/* --- peão lembrado entre aberturas --- */
+var pc=$('pc');
+try{
+  var salvo=localStorage.getItem('magnata-peao');
+  if(pc&&salvo!==null&&/^[0-7]$/.test(salvo)){
+    pc.value=salvo;
+    if(typeof bon==='function')bon();
+    var onPc=$('onPc');if(onPc)onPc.value=salvo;
+  }
+}catch(e){}
+function guardarPeao(){try{if(pc)localStorage.setItem('magnata-peao',pc.value)}catch(e){}}
+if(bon)bon.addEventListener('click',function(){setTimeout(guardarPeao,0)});
+if(pc)pc.addEventListener('change',guardarPeao);
+
+/* --- Jogar: continua a salva; sem save, partida rápida contra os 4 rivais --- */
+if(play)play.onclick=function(){
+  var temSave=cont&&!cont.hidden;
+  var acabou=false;
+  try{acabou=(typeof phase!=='undefined'&&phase==='over')}catch(e){}
+  if(temSave&&!acabou){cont.click();return}
+  try{
+    $('n').value='5';$('m').value='1';$('cash').value='1500';$('bonus').value='200';
+    if(typeof whoRows==='function')whoRows();
+    var solo=$('solo'),nm0=$('nm0');
+    if(nm0)nm0.value=(solo&&solo.value.trim())?solo.value.trim().slice(0,14):'Jogador 1';
+    var rivais=['Batata319','Samsung77','Espinafre26','Coxinha404'];
+    for(var i=1;i<=4;i++){
+      var nm=$('nm'+i),pz=$('pz'+i);
+      if(nm)nm.value=rivais[i-1];
+      if(pz&&pc)pz.value=String((+pc.value+i)%8);
+    }
+    var pz0=$('pz0');if(pz0&&pc)pz0.value=pc.value;
+    start(true);
+  }catch(e){
+    irPara('t4'); /* se algo der errado, cai na tela contra os rivais */
+  }
+};
+window.__menu4={irPara:irPara};
+})();
+</script>
 </body></html>
