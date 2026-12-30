@@ -429,6 +429,8 @@ html{background:#083f2c}
 #mbBoot button:disabled{opacity:.55}
 #mbBoot .mb-msg{min-height:22px;margin-top:10px;font-weight:700;text-align:center}
 #mbBoot .mb-msg.erro{color:#b00020}#mbBoot .mb-msg.ok{color:#0b5c3f}
+#mbBoot .mb-aviso{margin:-6px 0 10px;font-size:13px;line-height:1.35;color:#5b6b52;text-align:left}
+#mbReenviar[hidden]{display:none}
 #mbBoot .mb-load{text-align:center;font-size:54px;animation:mbBootPula .55s ease-in-out infinite alternate}
 @keyframes mbBootPula{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-12px) rotate(6deg)}}
 @media(prefers-reduced-motion:reduce){#mbBoot .mb-load{animation:none}}
@@ -441,12 +443,13 @@ body::before{animation:none!important}
 <div id="mbBootLoad"><div class="mb-load" aria-hidden="true">🎲</div><h2>Magnata Brasil</h2><p class="mb-sub">Preparando a mesa…</p></div>
 <form id="mbLogin" hidden>
 <h2>Magnata Brasil</h2><p class="mb-sub">Entra na tua conta pra jogar 🎲</p>
-<label for="mbUser">Nome de usuário</label><input id="mbUser" maxlength="20" autocomplete="username" placeholder="Ex.: Luan">
+<label for="mbUser">Nome de usuário</label><input id="mbUser" maxlength="20" autocomplete="username" placeholder="Ex.: Magnata123"><p class="mb-aviso">Nome de usuário é apelido no jogo, não precisa ser seu nome real — só coloca se quiser 😉</p>
 <label for="mbEmail">E-mail</label><input id="mbEmail" type="email" autocomplete="email" placeholder="voce@email.com" required>
 <label for="mbPass">Senha</label><input id="mbPass" type="password" autocomplete="current-password" placeholder="Sua senha" required>
 <button type="submit" id="mbEntrar">Entrar</button>
 <button type="button" id="mbCriar" class="mb-sec">Criar conta</button>
 <button type="button" id="mbVisitante" class="mb-sec">Jogar como visitante</button>
+<button type="button" id="mbReenviar" class="mb-sec" hidden>📬 Reenviar e-mail de confirmação</button>
 <div class="mb-msg" id="mbMsg" aria-live="polite"></div>
 </form></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -6105,15 +6108,47 @@ function erroPt(e){
   if(/already registered|already exists|user already/.test(t))return 'Esse e-mail já tem conta. Toca em Entrar 😉';
   if(/password.*(short|least|6)/.test(t))return 'A senha precisa ter pelo menos 6 letras/números.';
   if(/email.*(invalid|valid)/.test(t))return 'Esse e-mail não parece certo. Confere aí 📧';
+  if(/otp_expired|expired|invalid.*link|link.*invalid/.test(t))return 'Esse link de confirmação expirou ou já foi usado 😅 Preenche teu e-mail e toca em Reenviar confirmação pra receber um novinho 📬';
   if(/confirm/.test(t))return 'Confirma teu e-mail pelo link que chegou e depois entra 📬';
   if(/fetch|network|failed/.test(t))return 'Sem internet agora. Dá pra jogar como visitante 🎲';
   return 'Ops, não deu certo: '+((e&&e.message)||'tenta de novo');
 }
-function ocupado(b){['mbEntrar','mbCriar','mbVisitante'].forEach(function(id){var el=$(id);if(el)el.disabled=b})}
+function ocupado(b){['mbEntrar','mbCriar','mbVisitante','mbReenviar'].forEach(function(id){var el=$(id);if(el)el.disabled=b})}
 function dados(){
   return {nome:$('mbUser').value.trim().slice(0,20),
           email:$('mbEmail').value.trim(),senha:$('mbPass').value};
 }
+function mostrarReenviar(){var b=$('mbReenviar');if(b)b.hidden=false}
+function limparRetornoAuth(){
+  try{
+    var u=new URL(location.href);
+    ['code','error','error_code','error_description','sb','type'].forEach(function(k){u.searchParams.delete(k)});
+    u.hash='';
+    history.replaceState(null,'',u.pathname+(u.searchParams.toString()?'?'+u.searchParams.toString():''));
+  }catch(e){}
+}
+function tratarRetornoAuth(){
+  var bruto=(location.hash||'')+'&'+(location.search||'');
+  var erro=/error_code=otp_expired|otp_expired|Email\+link\+is\+invalid|error=access_denied/.test(bruto);
+  var confirmou=/type=signup|type=email|access_token=|code=/.test(bruto)&&!erro;
+  if(erro){mostrarReenviar();return 'expirado'}
+  if(confirmou)return 'confirmado';
+  return '';
+}
+var retornoAuth=tratarRetornoAuth();
+$('mbReenviar').onclick=function(){
+  var d=dados();
+  if(!d.email)return dizer('Preenche teu e-mail pra reenviar a confirmação 📧',true);
+  ocupado(true);dizer('Reenviando confirmação…');
+  pegarClient().then(function(c){
+    if(!c)throw new Error('network');
+    return c.auth.resend({type:'signup',email:d.email,
+      options:{emailRedirectTo:'https://magnatabrasil.vercel.app'}});
+  }).then(function(r){
+    if(r.error)throw r.error;
+    dizer('Pronto! Mandamos um link novinho pro teu e-mail 📬 Confere a caixa de entrada e o spam.');
+  }).catch(function(e){dizer(erroPt(e),true)}).then(function(){ocupado(false)});
+};
 form.addEventListener('submit',function(ev){
   ev.preventDefault();
   var d=dados();
@@ -6125,7 +6160,7 @@ form.addEventListener('submit',function(ev){
   }).then(function(r){
     if(r.error)throw r.error;
     dizer('Bem-vindo de volta! 🎉');entrarNoJogo(r.data.user);
-  }).catch(function(e){dizer(erroPt(e),true)}).then(function(){ocupado(false)});
+  }).catch(function(e){dizer(erroPt(e),true);if(/confirm|expirou/.test(erroPt(e)))mostrarReenviar()}).then(function(){ocupado(false)});
 });
 $('mbCriar').onclick=function(){
   var d=dados();
@@ -6136,11 +6171,11 @@ $('mbCriar').onclick=function(){
   pegarClient().then(function(c){
     if(!c)throw new Error('network');
     return c.auth.signUp({email:d.email,password:d.senha,
-      options:{data:{username:d.nome,display_name:d.nome}}});
+      options:{emailRedirectTo:'https://magnatabrasil.vercel.app',data:{username:d.nome,display_name:d.nome}}});
   }).then(function(r){
     if(r.error)throw r.error;
     if(r.data&&r.data.session&&r.data.user){dizer('Conta criada! 🎉');entrarNoJogo(r.data.user)}
-    else dizer('Conta criada! Confirma pelo link no teu e-mail e depois toca em Entrar 📬');
+    else{dizer('Conta criada! Confirma pelo link no teu e-mail e depois toca em Entrar 📬');mostrarReenviar()}
   }).catch(function(e){dizer(erroPt(e),true)}).then(function(){ocupado(false)});
 };
 $('mbVisitante').onclick=function(){entrarNoJogo(null)};
@@ -6153,7 +6188,10 @@ pegarClient().then(function(c){
   return c.auth.getSession().then(function(r){
     liberado=true;
     var u=r&&r.data&&r.data.session?r.data.session.user:null;
-    if(u)entrarNoJogo(u);else mostrarLogin('');
+    if(u){if(retornoAuth)limparRetornoAuth();entrarNoJogo(u)}
+    else if(retornoAuth==='expirado'){limparRetornoAuth();mostrarLogin('Esse link de confirmação expirou ou já foi usado 😅 Preenche teu e-mail e toca em Reenviar confirmação pra receber um novinho 📬')}
+    else if(retornoAuth==='confirmado'){limparRetornoAuth();mostrarLogin('E-mail confirmado! 🎉 Agora toca em Entrar pra jogar.')}
+    else mostrarLogin('');
   });
 }).catch(function(){liberado=true;mostrarLogin('')});
 window.__mbLogin={usuario:function(){return usuario},visitante:function(){return visitante}};
