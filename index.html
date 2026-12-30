@@ -3784,7 +3784,44 @@ window.__mbUpdate={btn:btn,procurar:procurar};
 .am-pedido .am-row .a{min-height:46px}
 #amConviteLista .am-aguardando{display:inline-flex;align-items:center;min-height:46px;padding:9px 15px;
   border-radius:999px;border:2px dashed #b45309;background:#fff3c4;color:#92400e;font:800 14px system-ui,sans-serif}
-@media(prefers-reduced-motion:reduce){#amModal .am-cartao{animation:none;transform:none}}
+/* caixinha de correio: pedidos de amizade e convites guardados */
+#hud{padding-right:76px} /* espaço pra caixinha não tampar a barra */
+#amCorreioBtn{position:fixed;z-index:66;display:flex;align-items:center;justify-content:center;
+  top:calc(env(safe-area-inset-top,0px) + 10px);
+  right:calc(env(safe-area-inset-right,0px) + 10px);
+  width:54px;height:54px;border-radius:50%;cursor:pointer;font-size:27px;line-height:1;
+  background:linear-gradient(180deg,#fff6d8,#f3dfae);border:2.5px solid #24351f;
+  box-shadow:2px 3px 0 rgba(36,53,31,.5);
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#amCorreioBtn:active{transform:translateY(2px);box-shadow:1px 1px 0 rgba(36,53,31,.5)}
+#amCorreioBtn:focus-visible{outline:3px solid #f4c430;outline-offset:2px}
+#amCorreioBtn.tem-carta{animation:amCorreioBalanca 1.6s ease-in-out infinite}
+@keyframes amCorreioBalanca{0%,100%{transform:rotate(0)}8%{transform:rotate(-9deg)}16%{transform:rotate(8deg)}24%{transform:rotate(0)}}
+#amCorreioBadge{position:absolute;top:-5px;right:-5px;min-width:24px;height:24px;padding:0 6px;
+  display:none;align-items:center;justify-content:center;border-radius:999px;
+  background:#c8102e;color:#fff;border:2.5px solid #fff6d8;
+  font:900 14px system-ui,sans-serif;box-shadow:1px 2px 0 rgba(36,53,31,.5)}
+#amCorreioBadge.show{display:inline-flex}
+#amCorreio{position:fixed;inset:0;z-index:85;display:none;align-items:center;justify-content:center;
+  padding:16px;background:rgba(20,38,31,.55)}
+#amCorreio.show{display:flex}
+#amCorreioBox{background:#fff6dc;border:3px solid #24351f;border-radius:20px;max-width:420px;width:100%;
+  max-height:86dvh;overflow:auto;padding:18px 16px 14px;color:#24351f;transform:rotate(-.6deg);
+  box-shadow:0 24px 48px rgba(0,0,0,.5);animation:onToastIn .3s cubic-bezier(.2,1.4,.35,1)}
+#amCorreioBox h3{margin:0 44px 4px 0;font-size:22px}
+#amCorreioBox .am-correio-sub{margin:0 0 12px;font-weight:700;color:#5b6b52}
+#amCorreioFechar{float:right;width:42px;height:42px;border-radius:50%;cursor:pointer;
+  border:2.5px solid #24351f;background:#fff6d8;color:#24351f;
+  font:900 19px system-ui,sans-serif;box-shadow:2px 3px 0 rgba(36,53,31,.5)}
+#amCorreioLista{display:grid;gap:9px;text-align:left}
+.am-cartinha{background:#fffdf4;border:2px dashed #b45309;border-radius:14px;padding:11px 12px;
+  font-weight:800;color:#24351f;box-shadow:2px 2px 0 rgba(36,53,31,.3)}
+.am-cartinha small{display:block;color:#6b7a63;font-weight:700;margin-top:2px}
+.am-cartinha .am-row{margin-top:9px}
+.am-cartinha .am-row .a{min-height:48px}
+.am-correio-vazio{margin:8px 0 14px;text-align:center;font-weight:800;color:#5b6b52;font-size:17px}
+@media(prefers-reduced-motion:reduce){#amModal .am-cartao,#amCorreioBox{animation:none;transform:none}
+  #amCorreioBtn.tem-carta{animation:none}}
 </style>
 <script id="amigos-js">
 /* ===== Amigos de verdade (pedido do Luan) =====
@@ -3801,7 +3838,7 @@ if(!menu||!t0)return;
 var SB_URL='https://naucrpyqhqqgmatumxdy.supabase.co';
 var SB_KEY='sb_publishable_NRwu3HepqWwCIaEPqKKY9Q_mf-U7Mzo'; /* chave PÚBLICA (publishable) */
 var ALF='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* sem I,L,O,0,1 */
-var COD_KEY='magnata-amigo-codigo',LIST_KEY='magnata-amigos',PED_KEY='magnata-pedidos-amizade',NOME_KEY='magnata-online-nome';
+var COD_KEY='magnata-amigo-codigo',LIST_KEY='magnata-amigos',PED_KEY='magnata-pedidos-amizade',INV_KEY='magnata-convites-caixa',NOME_KEY='magnata-online-nome';
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function limpo(t,max){return String(t==null?'':t).replace(/[<>&"'\\]/g,'').replace(/\s+/g,' ').trim().slice(0,max||30)}
@@ -3842,6 +3879,17 @@ function pedidosRecebidos(){
   }catch(e){return []}
 }
 function salvarPedidos(lista){lsSet(PED_KEY,JSON.stringify(lista.slice(0,50)))}
+function convitesCaixa(){
+  try{
+    var v=JSON.parse(lsGet(INV_KEY)||'[]');
+    if(!Array.isArray(v))return [];
+    return v.filter(function(a){return a&&normSala(a.sala).length===5})
+      .map(function(a){return{de:limpo(a.de,20)||'Um amigo',deCodigo:normAmigo(a.deCodigo),
+        sala:normSala(a.sala),ts:+a.ts||0}})
+      .slice(0,50);
+  }catch(e){return []}
+}
+function salvarConvitesCaixa(lista){lsSet(INV_KEY,JSON.stringify(lista.slice(0,50)))}
 function meuNome(){
   var me=$('me');
   var n=me?limpo(me.value,14):'';
@@ -3905,7 +3953,90 @@ $('amMeuCodigo').textContent=meuCodigo;
   });
 })();
 
+/* ---------- caixinha de correio 📬 ---------- */
+var correioBtn=document.createElement('button');
+correioBtn.id='amCorreioBtn';correioBtn.type='button';
+correioBtn.innerHTML='<span aria-hidden="true">📬</span><span id="amCorreioBadge"></span>';
+document.body.appendChild(correioBtn);
+var correio=document.createElement('div');correio.id='amCorreio';
+correio.innerHTML='<div id="amCorreioBox" role="dialog" aria-modal="true" aria-labelledby="amCorreioTitulo">'
+  +'<button id="amCorreioFechar" type="button" aria-label="Fechar caixinha de correio">✕</button>'
+  +'<h3 id="amCorreioTitulo">📬 Caixinha de correio</h3>'
+  +'<p class="am-correio-sub">Pedidos de amizade e convites que chegaram pra você.</p>'
+  +'<div id="amCorreioLista"></div></div>';
+document.body.appendChild(correio);
+function totalCartinhas(){return pedidosRecebidos().length+convitesCaixa().length}
+function pintarBadge(){
+  var n=totalCartinhas(),badge=$('amCorreioBadge');
+  if(badge){badge.textContent=n>9?'9+':String(n);badge.classList.toggle('show',n>0)}
+  correioBtn.classList.toggle('tem-carta',n>0);
+  correioBtn.setAttribute('aria-label',n
+    ?'Abrir caixinha de correio: '+n+(n===1?' cartinha esperando':' cartinhas esperando')
+    :'Abrir caixinha de correio');
+}
+function pintarCaixa(){
+  pintarBadge();
+  var box=$('amCorreioLista');if(!box)return;
+  box.innerHTML='';
+  var pedidos=pedidosRecebidos(),convites=convitesCaixa();
+  if(!pedidos.length&&!convites.length){
+    var vazio=document.createElement('p');vazio.className='am-correio-vazio';
+    vazio.textContent='Nenhuma cartinha por aqui 📭';
+    box.appendChild(vazio);return;
+  }
+  pedidos.forEach(function(p){
+    var d=document.createElement('div');d.className='am-cartinha';
+    var txt=document.createElement('span');
+    txt.textContent='👋 '+p.nick+' quer ser seu amigo no Magnata';
+    var cod=document.createElement('small');cod.textContent='Código '+p.code;
+    var row=document.createElement('div');row.className='am-row';
+    var sim=document.createElement('button');sim.type='button';sim.className='a';
+    sim.textContent='Aceitar';
+    sim.onclick=function(){aceitarPedido(p.code,p.nick)};
+    var nao=document.createElement('button');nao.type='button';nao.className='a';
+    nao.textContent='Recusar';
+    nao.onclick=function(){recusarPedido(p.code,p.nick)};
+    row.appendChild(sim);row.appendChild(nao);
+    d.appendChild(txt);d.appendChild(cod);d.appendChild(row);box.appendChild(d);
+  });
+  convites.forEach(function(c){
+    var d=document.createElement('div');d.className='am-cartinha';
+    var txt=document.createElement('span');
+    txt.textContent='🎲 '+c.de+' te chamou pra jogar Magnata!';
+    var cod=document.createElement('small');cod.textContent='Sala '+c.sala;
+    var row=document.createElement('div');row.className='am-row';
+    var entrar=document.createElement('button');entrar.type='button';entrar.className='a';
+    entrar.textContent='Entrar na sala';
+    entrar.onclick=function(){
+      salvarConvitesCaixa(convitesCaixa().filter(function(o){
+        return !(o.sala===c.sala&&o.deCodigo===c.deCodigo)}));
+      fecharCaixa();pintarBadge();entrarNaSala(c.sala);
+    };
+    var nao=document.createElement('button');nao.type='button';nao.className='a';
+    nao.textContent='Agora não';
+    nao.onclick=function(){
+      salvarConvitesCaixa(convitesCaixa().filter(function(o){
+        return !(o.sala===c.sala&&o.deCodigo===c.deCodigo)}));
+      pintarCaixa();
+    };
+    row.appendChild(entrar);row.appendChild(nao);
+    d.appendChild(txt);d.appendChild(cod);d.appendChild(row);box.appendChild(d);
+  });
+}
+function abrirCaixa(){pintarCaixa();correio.classList.add('show')}
+function fecharCaixa(){correio.classList.remove('show')}
+correioBtn.onclick=abrirCaixa;
+$('amCorreioFechar').onclick=fecharCaixa;
+correio.addEventListener('click',function(e){if(e.target===correio)fecharCaixa()});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&correio.classList.contains('show'))fecharCaixa();
+});
+function somCartinha(){
+  try{if(window.sfx&&window.sfx.on&&window.sfx.reveal)window.sfx.reveal()}catch(e){}
+}
+
 function pintarPedidos(){
+  pintarCaixa();
   var lista=pedidosRecebidos(),box=$('amPedidos');
   if(!box)return;
   box.innerHTML='';
@@ -4205,9 +4336,12 @@ var convitePendente=null,ultimos={};
 function fecharModal(){modal.classList.remove('show');convitePendente=null}
 $('amAgoraNao').onclick=function(){
   if(convitePendente&&convitePendente.kind==='pedido'){
-    var p=convitePendente;fecharModal();recusarPedido(p.deCodigo,p.de);
+    fecharModal();
+    aviso('📬 Pedido guardado na caixinha de correio. Aceita quando quiser!');
     return;
   }
+  if(convitePendente&&convitePendente.kind==='convite')
+    aviso('📬 Convite guardado na caixinha de correio.');
   fecharModal();
 };
 $('amEntrar').onclick=function(){
@@ -4252,6 +4386,10 @@ function receberConvite(payload){
     var conhecido=amigos().filter(function(a){return a.code===deCodigo})[0];
     if(conhecido)de=conhecido.nick;
   }
+  var caixa=convitesCaixa().filter(function(o){
+    return !(o.sala===sala&&o.deCodigo===deCodigo)});
+  caixa.push({de:de,deCodigo:deCodigo,sala:sala,ts:agora});
+  salvarConvitesCaixa(caixa);pintarCaixa();somCartinha();
   convitePendente={kind:'convite',de:de,codigoSala:sala};
   $('amEntrar').textContent='Entrar na sala';
   $('amAgoraNao').textContent='Agora não';
@@ -4303,7 +4441,8 @@ function receberPedido(payload){
   ultimos[chave]=agora;
   var pedidos=pedidosRecebidos().filter(function(p){return p.code!==deCodigo});
   pedidos.push({code:deCodigo,nick:de,ts:agora});
-  salvarPedidos(pedidos);pintarPedidos();
+  salvarPedidos(pedidos);pintarPedidos();somCartinha();
+  aviso('📬 Chegou pedido de amizade do '+de+'! Tá guardado na caixinha de correio.');
   if(convitePendente&&convitePendente.kind==='pedido'&&convitePendente.deCodigo===deCodigo)
     return true; /* cartão já aberto: não duplica */
   convitePendente={kind:'pedido',de:de,deCodigo:deCodigo};
@@ -4311,7 +4450,7 @@ function receberPedido(payload){
   $('amModalTexto').textContent='Código '+deCodigo+'. Aceitando, ele entra pra tua lista '
     +'e você entra pra lista dele — aí dá pra chamar um ao outro pra sala.';
   $('amEntrar').textContent='Aceitar';
-  $('amAgoraNao').textContent='Recusar';
+  $('amAgoraNao').textContent='Depois';
   modal.classList.add('show');
   try{if(navigator.vibrate)navigator.vibrate(120)}catch(e){}
   return true;
@@ -4376,7 +4515,8 @@ try{
 }catch(e){}
 
 pintarAmigos();pintarConvites();sincronizarSala();
-if(pedidosRecebidos().length)aviso('👋 Você tem pedido de amizade esperando em Amigos!');
+pintarCaixa();
+if(totalCartinhas())aviso('📬 Você tem cartinha esperando na caixinha de correio!');
 window.__MagnataAmigos={
   meuCodigo:function(){return meuCodigo},
   amigos:amigos,adicionar:adicionar,normAmigo:normAmigo,
@@ -4384,7 +4524,9 @@ window.__MagnataAmigos={
   enviarPedido:enviarPedido,receberPedido:receberPedido,
   aceitarPedido:aceitarPedido,recusarPedido:recusarPedido,
   receberAceita:receberAceita,receberRecusada:receberRecusada,
-  pedidosRecebidos:pedidosRecebidos,
+  pedidosRecebidos:pedidosRecebidos,convitesCaixa:convitesCaixa,
+  abrirCaixa:abrirCaixa,fecharCaixa:fecharCaixa,pintarCaixa:pintarCaixa,
+  totalCartinhas:totalCartinhas,
   entrarNaSala:entrarNaSala,mostrarTela:mostrarTela,
   salaAtual:function(){return salaAtual}
 };
