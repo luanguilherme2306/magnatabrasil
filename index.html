@@ -538,19 +538,21 @@ $('log').innerHTML=logs.join('<br>')||'As fofocas da mesa aparecem aqui 👀';
 const p=P[cur],a=$('acts');a.innerHTML='';clearTimeout(timer);if(phase=='trade'&&tr){if(NET&&NET.live)push();return askDeal(a)}if(NET&&NET.live){push();if(cur!==NET.me&&phase!='over'){a.textContent='Aguardando '+p.n+'…';return}}
 if(phase=='over')return;
 if(phase=='dice'){a.textContent='🎲 Dados rolando na mesa…';return}
+if(phase=='anim'){a.textContent='🚶 '+p.n+' andando casa a casa…';return}
 if(phase=='draw'){face();return}
-if(p.ai){timer=setTimeout(bot,+$('vel').value);return}
+if(p.ai&&phase!='end'){const espera=(phase=='buy'||phase=='build')?Math.max(+$('vel').value||900,1200):(+$('vel').value||900);timer=setTimeout(()=>{if(P[cur]&&P[cur].ai&&['roll','buy','build'].includes(phase))bot()},espera);return}
 const btn=(t,f)=>{const b=document.createElement('button');b.className='a';b.textContent=t;b.onclick=f;a.appendChild(b)};
 if(phase=='roll'){btn(P.filter(x=>!x.ai).length>1&&!(NET&&NET.live)?'Jogar dados: '+p.n:'Jogar dados',turn);if(B.every((s,i)=>!s.p||own[i]!=null))btn('Negociar troca',openDeal);if(p.jail&&p.m>=50)btn('Pagar R$50 e sair',()=>{p.m-=50;p.jail=0;draw()})}
 if(phase=='roll'){btn('Empréstimo',openLoan);dividas(p).forEach(d=>{if(p.m>0)btn('Pagar R$'+Math.min(p.m,d.v)+' a '+P[d.to].n,()=>{quitar(p,d);draw()})});let ok=0;btn('Declarar falência',function(){if(ok++)return falir();this.textContent='Toque de novo para falir'})}
 if(phase=='buy'||phase=='build')btn('Ver carta e aluguéis',()=>showCards(null,p.pos));
 if(phase=='buy'){const v=B[p.pos].p;if(p.m>=v){btn('Comprar por R$'+v,buy);btn('Passar',after)}else{say('Opa, faltou grana aí 😬 '+B[p.pos].n+' custa R$'+v+' e você só tem R$'+p.m+'.');btn('Continuar',after)}}
 if(phase=='build'){const n=h[p.pos];const w=why(p.pos);if(w){say(w);btn('Continuar',after)}else{btn((n==4?'Fazer hotel':'Colocar casinha')+' (R$'+HC[B[p.pos].g]+')',build);btn('Agora não',after)}}
-if(phase=='end')timer=setTimeout(next,1800)}
-function bot(){const p=P[cur];
+if(phase=='end')timer=setTimeout(()=>{if(phase=='end')next()},1800)}
+function bot(){const p=P[cur];if(!p||!p.ai)return;
 if(phase=='roll'){dividas(p).forEach(d=>{if(p.m-d.v>500)quitar(p,d)});if(p.jail&&p.m>400){p.m-=50;p.jail=0}turn()}
-else if(phase=='buy'){p.m-B[p.pos].p>=nivel()[0]?buy():after()}
-else if(phase=='build'){p.m-HC[B[p.pos].g]>nivel()[1]?build():after()}else next()}
+else if(phase=='buy'){const s=B[p.pos];if(p.m-s.p>=nivel()[0]){buy();say('💰 '+p.n+' comprou '+s.n+' por R$'+s.p+'!')}else{say('🤔 '+p.n+' pensou bem e não quis comprar '+s.n+' (R$'+s.p+').');log(p.n+' não quis comprar '+s.n);after()}}
+else if(phase=='build'){p.m-HC[B[p.pos].g]>nivel()[1]?build():after()}
+else if(phase=='end')next()}
 let rollingDice=false;
 function turn(){if(rollingDice)return;const p=P[cur],a=1+Math.random()*6|0,b=1+Math.random()*6|0;roll=a+b;faces(a,b);log(p.n+' rolou '+a+' + '+b+' = '+roll+' 🎲');
 rollingDice=true;phase='dice';say('🎲 '+p.n+' rolou os dados: '+a+' + '+b+' = '+roll);draw();
@@ -2084,8 +2086,8 @@ draw=function(){
     clearTimeout(O.botTimer);
     const p=P[cur];
     if(p&&p.ai&&['roll','buy','build'].includes(phase)){
-      O.botTimer=setTimeout(()=>{if(isOnline()&&P[cur]&&P[cur].ai)bot()},
-        Math.max(350,+$o('vel').value||900));
+      O.botTimer=setTimeout(()=>{if(isOnline()&&P[cur]&&P[cur].ai&&['roll','buy','build'].includes(phase))bot()},
+        (phase==='buy'||phase==='build')?Math.max(1200,+$o('vel').value||900):Math.max(350,+$o('vel').value||900));
     }else if(phase==='end'&&p&&(p.ai||(O.roster[cur]&&!O.roster[cur].online))){
       O.botTimer=setTimeout(()=>{if(isOnline()&&phase==='end')next()},1400);
     }
