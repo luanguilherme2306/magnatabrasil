@@ -222,9 +222,10 @@ select:focus,input:focus{outline:3px solid rgba(244,196,48,.65);outline-offset:1
 .c:hover,.c:focus-visible{transform:scale(1.09);z-index:6;filter:brightness(1.07);
   box-shadow:0 10px 20px rgba(0,0,0,.45);outline:2px solid var(--gold)}
 .c i{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);font-size:1.15em}
-.p span{animation:tokenIdle 2.2s ease-in-out infinite}
+.p span{transition:box-shadow .25s}
 .p span.atual{outline:2px solid var(--gold);box-shadow:0 0 0 3px rgba(244,196,48,.45),0 6px 10px rgba(0,0,0,.5);
-  animation:tokenHop .7s ease-in-out infinite}
+  animation:tokenGlow 1.8s ease-in-out infinite}
+@keyframes tokenGlow{50%{box-shadow:0 0 0 5px rgba(244,196,48,.28),0 6px 10px rgba(0,0,0,.5)}}
 @keyframes tokenIdle{50%{transform:translateY(-1.5px)}}
 @keyframes tokenHop{50%{transform:translateY(-5px) scale(1.12)}}
 .hs svg{animation:housePop .45s cubic-bezier(.2,1.6,.4,1) both}
@@ -765,9 +766,9 @@ window.sfx={
     if(sfxOn)this.click();return sfxOn},
   click(){tone(660,.06,.1,'triangle');noise(.03,.05,3200,0)},
   dados(){ /* barulho dos dados quicando na mesa */
-    noise(.8,.14,900,0,'bandpass',.7);              /* whoosh do lançamento */
-    [.2,.6,1.0,1.42,1.8,2.15,2.45,2.8].forEach((t,i)=>clack(t,.34-i*.032));
-    tone(88,.26,.32,'sine',3.0,52);                /* baque final */
+    noise(.45,.1,900,0,'bandpass',.7);              /* whoosh do lançamento */
+    [.06,.3,.52,.72,.88].forEach((t,i)=>clack(t,.3-i*.04));
+    tone(88,.2,.26,'sine',.95,52);                 /* baque final, junto do pouso */
   },
   passo(){tone(150,.09,.16,'triangle',0,95);noise(.05,.07,1500,0)},
   reveal(){tone(784,.16,.14,'triangle');tone(1175,.24,.13,'triangle',.09)},
@@ -852,7 +853,7 @@ window.diceCam=function(player,a,b,done){
   sub.className=isDouble?'double':'';
   result.classList.remove('show');
   cam.dataset.total=total;cam.dataset.dupla=isDouble?'1':'0';
-  cam.classList.add('show');
+  cam.classList.remove('saindo');cam.classList.add('show');
   if(!reduced)document.body.classList.add('mb-dice-zoom');
   cam.setAttribute('aria-label',player.n+' tirou '+a+' e '+b+', total '+total);
   if(navigator.vibrate)navigator.vibrate(35);
@@ -860,12 +861,12 @@ window.diceCam=function(player,a,b,done){
 
   /* o número aparece ENQUANTO o dado ainda está rolando */
   const velRival=(()=>{try{return +document.getElementById('vel').value||900}catch(e){return 900}})();
-  const dur=reduced?500:(player.ai?(velRival<=350?700:velRival>=1800?1500:1000):1400);
+  const dur=reduced?320:(player.ai?(velRival<=350?620:velRival>=1800?1050:800):980);
   cam.dataset.dur=dur;
   const revealT=setTimeout(()=>{
     result.classList.add('show');window.sfx.reveal();
-    if(isDouble){window.sfx.double();window.confettiBurst(cam,80)}
-  },reduced?60:Math.round(dur*.55));
+    if(isDouble){window.sfx.double();window.confettiBurst(cam,42)}
+  },reduced?40:Math.max(120,dur-90));
   const anims=[];
   dice.forEach((d,i)=>{
     const v=i?b:a,[fx,fz]=TOP[v],yaw=i?16:-14,dir=i?1:-1;
@@ -877,16 +878,15 @@ window.diceCam=function(player,a,b,done){
       {transform:rot(dir*-60,fx*.4-60,fz*.4+dir*34),offset:.8},
       {transform:rot(yaw*.4,fx+14,fz-10),offset:.92},
       {transform:rot(yaw,fx,fz),offset:1}
-    ],{duration:dur,delay:i*110,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}));
+    ],{duration:dur,delay:i*90,easing:'cubic-bezier(.22,.75,.3,1)',fill:'forwards'}));
     anims.push(d.wrap.animate([
-      {transform:'translate('+(dir*3)+'vw,44vh) scale(1.3)',offset:0},
-      {transform:'translate('+(dir*2)+'vw,-6vh) scale(1)',offset:.28},
-      {transform:'translate('+(dir*1.2)+'vw,0) scale(1)',offset:.44},
-      {transform:'translate('+(dir*.6)+'vw,-7vh) scale(1.01)',offset:.6},
-      {transform:'translate(0,0) scale(1)',offset:.76},
-      {transform:'translate(0,-2.4vh) scale(1)',offset:.88},
+      {transform:'translate('+(dir*2.2)+'vw,-34vh) scale(.78)',offset:0},
+      {transform:'translate('+(dir*1.4)+'vw,0) scale(1.02)',offset:.52},
+      {transform:'translate('+(dir*.8)+'vw,-6.5vh) scale(1)',offset:.68},
+      {transform:'translate('+(dir*.35)+'vw,0) scale(1.01)',offset:.82},
+      {transform:'translate(0,-1.8vh) scale(1)',offset:.92},
       {transform:'translate(0,0) scale(1)',offset:1}
-    ],{duration:dur,delay:i*110,easing:'cubic-bezier(.25,.8,.35,1)',fill:'forwards'}));
+    ],{duration:dur,delay:i*90,easing:'cubic-bezier(.3,.75,.35,1)',fill:'forwards'}));
     anims.push(d.shadow.animate([
       {transform:'scale(.4)',opacity:.25,offset:0},
       {transform:'scale(1.05)',opacity:1,offset:.3},
@@ -894,17 +894,14 @@ window.diceCam=function(player,a,b,done){
       {transform:'scale(1)',opacity:1,offset:.62},
       {transform:'scale(.85)',opacity:.8,offset:.78},
       {transform:'scale(1)',opacity:1,offset:1}
-    ],{duration:dur,delay:i*110,easing:'ease-out',fill:'forwards'}));
+    ],{duration:dur,delay:i*90,easing:'ease-out',fill:'forwards'}));
   });
   /* tremidinha de câmera nos quiques */
   if(!reduced)anims.push(inner.animate([
-    {transform:'translateY(0) scale(1)'},
-    {transform:'translateY(5px) scale(1.012)',offset:.44},
-    {transform:'translateY(0) scale(1)',offset:.55},
-    {transform:'translateY(3px) scale(1.008)',offset:.76},
-    {transform:'translateY(0) scale(1)',offset:.86},
-    {transform:'translateY(0) scale(1.02)',offset:1}
-  ],{duration:dur+150,easing:'ease-out',fill:'forwards'}));
+    {transform:'scale(.985)',opacity:.4},
+    {transform:'scale(1.012)',opacity:1,offset:.55},
+    {transform:'scale(1)',opacity:1,offset:1}
+  ],{duration:dur,easing:'cubic-bezier(.25,.8,.35,1)',fill:'forwards'}));
 
   const glowT=setTimeout(()=>{dice.forEach((d,i)=>{
     d.cube.querySelectorAll('.face').forEach(f=>f.classList.toggle('win',+f.dataset.v===(i?b:a)))});
@@ -912,14 +909,16 @@ window.diceCam=function(player,a,b,done){
   let over=false;
   const finish=()=>{
     if(over)return;over=true;finishing=null;
-    clearTimeout(revealT);clearTimeout(glowT);clearTimeout(timer);
+    clearTimeout(revealT);clearTimeout(glowT);clearTimeout(timer);clearTimeout(fadeT);
     anims.forEach(x=>{try{x.cancel()}catch(e){}});
-    cam.classList.remove('show');
+    cam.classList.remove('show','saindo');
     document.body.classList.remove('mb-dice-zoom');
     done();
   };
   finishing=finish;
-  const timer=setTimeout(finish,dur+(reduced?250:450));
+  const hold=reduced?220:(player.ai?380:540);
+  const fadeT=setTimeout(()=>cam.classList.add('saindo'),dur+hold-170);
+  const timer=setTimeout(finish,dur+hold);
 };
 $id('dcSkip').onclick=()=>{if(finishing)finishing()};
 document.addEventListener('keydown',e=>{
@@ -2651,22 +2650,18 @@ modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('s
 
 /* ---------- animação casa a casa ---------- */
 let animating=false,skipAnim=false,stepOverride=0,prevPosAnim=null,trailTimers=[];
-skipBtn.onclick=()=>{skipAnim=true};
+skipBtn.onclick=()=>{skipAnim=true;limparGhost()};
 function stepMs(p){
   if(stepOverride)return stepOverride;
   if(reduced)return 35;
-  if(p&&p.ai){const v=+$b('vel').value||900;return v<=350?170:v>=1800?380:260}
-  return 300;
+  if(p&&p.ai){const v=+$b('vel').value||900;return v<=350?200:v>=1800?370:275}
+  return 340;
 }
-function highlight(i,final,pc,dir){
+function highlight(i,final,pc,dir,semFx){
   cells.forEach(c=>c.classList.remove('mb-step','mb-final'));
   const cell=cells[i];if(!cell)return;
   cell.classList.add(final?'mb-final':'mb-step');
-  const tok=cell.querySelector('.p span.atual')||cell.querySelector('.p span');
-  if(tok){tok.classList.remove('mb-hop');void tok.offsetWidth;
-    tok.classList.add(pc==null?'mb-hop':'mb-anim-pz'+pc);
-    if(pc===2&&i%10===0)tok.classList.add('mb-curva')}
-  if(pc!=null&&window.__mbPeaoFx)try{__mbPeaoFx(i,pc,dir,final,cell)}catch(e){}
+  if(pc!=null&&!semFx&&window.__mbPeaoFx)try{__mbPeaoFx(i,pc,dir,final,cell)}catch(e){}
   try{
     const r=cell.getBoundingClientRect();
     if(r.bottom<70||r.top>innerHeight-90||r.right<0||r.left>innerWidth)
@@ -2677,6 +2672,60 @@ function passoFx(pc,k,steps){
   if(pc!=null&&window.__mbPeaoSom)try{__mbPeaoSom(pc,k,steps)}catch(e){}
   else try{if(window.sfx&&sfx.passo)sfx.passo()}catch(e){}
   vibrate(pc===1?30:8);
+}
+
+/* peao fantasma: desliza de verdade da casa anterior pra proxima (FLIP),
+   com arco, sombra no chao e personalidade por peao. O peao real fica
+   escondido durante o voo e aparece no pouso. */
+let ghostEls=[];
+function limparGhost(){ghostEls.forEach(e=>{try{e.remove()}catch(x){}});ghostEls=[]}
+function tokenAtual(i){const c=cells[i];return c?(c.querySelector('.p span.atual')||c.querySelector('.p span')):null}
+function voarPeao(a,para,pc,dir,ms){
+  limparGhost();
+  if(reduced||ms<90)return;
+  const tokPara=tokenAtual(para);
+  if(!a||!tokPara||!tokPara.animate)return;
+  let b;try{b=tokPara.getBoundingClientRect()}catch(e){return}
+  if(!a.width||!b.width)return;
+  const dx=b.left-a.left,dy=b.top-a.top;
+  if(!dx&&!dy)return;
+  const g=tokPara.cloneNode(true);
+  g.classList.add('mb-ghost');g.classList.remove('atual');
+  g.style.cssText='left:'+a.left+'px;top:'+a.top+'px;width:'+a.width+'px;height:'+a.height+'px;'+
+    'font-size:'+getComputedStyle(tokPara).fontSize+';border-color:'+tokPara.style.borderColor;
+  const sh=document.createElement('i');sh.className='mb-ghost-shadow';
+  sh.style.cssText='left:'+(a.left+a.width*.12)+'px;top:'+(a.top+a.height*.82)+'px;width:'+(a.width*.76)+'px;height:'+Math.max(4,a.height*.2)+'px';
+  document.body.append(sh,g);ghostEls=[sh,g];
+  tokPara.style.visibility='hidden';
+  const arco=[4,11,0,3,8,4,1,13][pc==null?4:pc];
+  const lado=dx<0?-1:1, curva=(para%10===0);
+  const meio='translate('+(dx*.5)+'px,'+(dy*.5-arco)+'px)';
+  const fim='translate('+dx+'px,'+dy+'px)';
+  try{
+    g.animate([
+      {transform:'translate(0,0) scale(1)'},
+      {transform:meio+' scale('+(pc===1?1.14:1.08)+')',offset:.52},
+      {transform:fim+' scale(1)'}
+    ],{duration:ms,easing:pc===2||pc===3||pc===6?'cubic-bezier(.3,.7,.3,1)':'cubic-bezier(.35,.65,.35,1)',fill:'forwards'});
+    sh.animate([
+      {transform:'translate(0,0) scale(1)',opacity:.5},
+      {transform:'translate('+(dx*.5)+'px,'+(dy*.5)+'px) scale('+(arco>6?.55:.85)+')',opacity:arco>6?.22:.42,offset:.52},
+      {transform:fim+' scale(1)',opacity:.5}
+    ],{duration:ms,easing:'ease-in-out',fill:'forwards'});
+    const em=g.querySelector('em')||g;
+    const giro={
+      0:[{transform:'rotate(0)'},{transform:'rotate(-15deg) translateY(-1px)',offset:.3},{transform:'rotate(15deg) translateY(-1px)',offset:.65},{transform:'rotate(0)'}],
+      1:[{transform:'scale(1,1)'},{transform:'scale(.96,1.1)',offset:.45},{transform:'scale(1.24,.76)',offset:.86},{transform:'scale(1,1)'}],
+      2:[{transform:'scaleX('+lado+') rotate(0)'},{transform:'scaleX('+lado+') rotate('+(curva?-13:-3)+'deg) translateY(-.5px)',offset:.55},{transform:'scaleX('+lado+') rotate(0)'}],
+      3:[{transform:'rotate(-7deg) translateY(1px)'},{transform:'rotate(6deg) translateY(-2px)',offset:.5},{transform:'rotate(-3deg) translateY(0)'}],
+      4:[{transform:'rotate(-8deg)'},{transform:'rotate(7deg)',offset:.45},{transform:'rotate(-5deg)',offset:.75},{transform:'rotate(0)'}],
+      5:[{transform:'rotate(-16deg)'},{transform:'rotate(16deg)',offset:.5},{transform:'rotate(-8deg)',offset:.8},{transform:'rotate(0)'}],
+      6:[{transform:'scale(1.1,.74) translateY(2px)'},{transform:'scale(1.14,.7) translateY(2.5px)',offset:.55},{transform:'scale(1,1)'}],
+      7:[{transform:'rotate(0) scale(1)'},{transform:'rotate(190deg) scale(1.12)',offset:.55},{transform:'rotate(360deg) scale(1)'}]
+    }[pc==null?4:pc];
+    em.animate(giro,{duration:ms,easing:'ease-in-out',fill:'forwards'});
+  }catch(e){}
+  setTimeout(()=>{try{tokPara.style.visibility=''}catch(e){} limparGhost()},ms+30);
 }
 const origMove=move;
 move=function(n){
@@ -2703,10 +2752,15 @@ move=function(n){
       reduced?40:380);
   };
   const step=()=>{
-    if(skipAnim)return finish();
+    if(skipAnim){limparGhost();return finish()}
+    const de=p.pos,ms=stepMs(p);
     k++;
     p.pos=(from+dir*k+80)%40;
-    draw();highlight(p.pos,k===steps,p.pc,dir);passoFx(p.pc,k,steps);
+    /* guarda o retangulo do peao antes do redesenho pra voar suave */
+    const tokAntes=tokenAtual(de),rectAntes=tokAntes?tokAntes.getBoundingClientRect():null;
+    draw();highlight(p.pos,k===steps,p.pc,dir,true);
+    if(rectAntes&&rectAntes.width)voarPeao(rectAntes,p.pos,p.pc,dir,ms);
+    setTimeout(()=>{if(!skipAnim){highlight(p.pos,k===steps,p.pc,dir);passoFx(p.pc,k,steps)}},Math.round(ms*.78));
     if(k>=steps){
       skipBtn.classList.remove('show');
       if(passStart){p.m+=bonus;log(p.n+' passou na largada e pegou R$'+bonus+' 🏁')}
@@ -2716,9 +2770,9 @@ move=function(n){
         reduced?40:380);
       return;
     }
-    setTimeout(step,stepMs(p));
+    setTimeout(step,ms);
   };
-  setTimeout(step,stepMs(p));
+  setTimeout(step,180);
 };
 /* cadeia: estado muda na hora (não dessincroniza), visual pulsa na cadeia */
 const origJail=jail;
@@ -4712,56 +4766,60 @@ window.__mb3d={alternar:alternar,
 </script>
 
 <style id="peoes-anim-css">
-/* ===== Animacao propria de cada peao + camera dos dados no centro ===== */
-#board{position:relative;transition:transform .5s ease}
+/* ===== Animacao suave de cada peao + camera dos dados no centro =====
+   O peao voa de verdade entre as casas (fantasma FLIP com sombra),
+   cada um com seu jeitinho. Efeitos discretos, sem tapar o tabuleiro. */
+#board{position:relative;transition:transform .45s cubic-bezier(.3,.8,.35,1)}
 #mbFxLayer{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:visible}
 .mb-fx{position:absolute;transform:translate(-50%,-50%);pointer-events:none;will-change:transform,opacity}
-.mb-fx-poeira{width:14px;height:14px;border-radius:50%;
-  background:radial-gradient(circle,rgba(230,220,200,.95),rgba(200,185,160,0) 70%);
-  animation:mbPoeira .55s ease-out forwards}
-@keyframes mbPoeira{to{transform:translate(-160%,-90%) scale(2.1);opacity:0}}
-.mb-fx-onda{font:900 20px Georgia,serif;color:#2f9be8;text-shadow:0 1px 0 #fff;
-  animation:mbOnda .6s ease-out forwards}
+.mb-fx-poeira{width:11px;height:11px;border-radius:50%;
+  background:radial-gradient(circle,rgba(232,222,204,.85),rgba(200,185,160,0) 70%);
+  animation:mbPoeira .5s ease-out forwards}
+@keyframes mbPoeira{to{transform:translate(-150%,-80%) scale(1.9);opacity:0}}
+.mb-fx-onda{font:900 17px Georgia,serif;color:#2f9be8;text-shadow:0 1px 0 #fff;
+  animation:mbOnda .55s ease-out forwards}
 @keyframes mbOnda{0%{transform:translate(-50%,-30%) scale(.6);opacity:0}
-  35%{opacity:1}100%{transform:translate(-50%,-130%) scale(1.5);opacity:0}}
-.mb-fx-rachadura{width:120%;height:120%;opacity:.92;animation:mbRacha .18s ease-out}
-@keyframes mbRacha{from{transform:translate(-50%,-50%) scale(.3);opacity:0}}
-.mb-fx-rachadura.saindo{transition:opacity 1.1s;opacity:0}
-.mb-fx-patinha,.mb-fx-brilho,.mb-fx-neve{font-size:15px;animation:mbSobe .65s ease-out forwards}
-@keyframes mbSobe{to{transform:translate(-50%,-190%) scale(1.35) rotate(14deg);opacity:0}}
-#wrap.mb-treme{animation:mbTreme .26s ease-in-out}
-@keyframes mbTreme{25%{transform:translate(2px,1px)}55%{transform:translate(-2px,-1px)}80%{transform:translate(1px,0)}}
-/* cada peao anda do seu jeito (nada de pulo igual pra todo mundo) */
-.c .p span.mb-anim-pz0{animation:mbPinguim .34s ease-in-out}
-@keyframes mbPinguim{25%{transform:rotate(-11deg) translateY(-2px)}75%{transform:rotate(11deg) translateY(-2px)}}
-.c .p span.mb-anim-pz1{animation:mbDino .34s ease-in}
-@keyframes mbDino{35%{transform:translateY(-8px) scale(1.14)}70%{transform:translateY(1px) scale(1.28,.82)}100%{transform:scale(1.05)}}
-.c .p span.mb-anim-pz2{animation:mbCarro .32s ease-in-out}
-@keyframes mbCarro{0%{transform:translate(-3px,0) rotate(0) scaleX(1.06)}
-  55%{transform:translate(2px,0) rotate(-2deg) scaleX(1.1)}100%{transform:translate(0,0) rotate(0)}}
-.c .p span.mb-anim-pz2.mb-curva{animation:mbCarroCurva .36s ease-in-out}
-@keyframes mbCarroCurva{45%{transform:translate(2px,0) rotate(-13deg) scaleX(1.08)}100%{transform:rotate(0)}}
-.c .p span.mb-anim-pz3{animation:mbNavio .4s ease-in-out}
-@keyframes mbNavio{30%{transform:rotate(-8deg) translateY(-3px)}70%{transform:rotate(7deg) translateY(1px)}}
-.c .p span.mb-anim-pz4{animation:mbCachorro .28s ease-in-out}
-@keyframes mbCachorro{35%{transform:translateY(-6px) rotate(-7deg)}75%{transform:translateY(-1px) rotate(6deg)}}
-.c .p span.mb-anim-pz5{animation:mbPato .34s ease-in-out}
-@keyframes mbPato{25%{transform:rotate(-14deg) translateY(-2px)}75%{transform:rotate(14deg) translateY(-2px)}}
-.c .p span.mb-anim-pz6{animation:mbGato .38s ease-in-out}
-@keyframes mbGato{40%{transform:scale(1.08,.8) translateY(2px) rotate(-4deg)}100%{transform:scale(1,1)}}
-.c .p span.mb-anim-pz7{animation:mbCartola .42s cubic-bezier(.2,1.4,.35,1)}
-@keyframes mbCartola{55%{transform:translateY(-11px) rotate(200deg) scale(1.16)}100%{transform:rotate(360deg)}}
-/* camera dos dados: zoom suave no centro do tabuleiro, dados por cima */
+  35%{opacity:.95}100%{transform:translate(-50%,-120%) scale(1.35);opacity:0}}
+.mb-fx-rachadura{width:108%;height:108%;opacity:.9;animation:mbRacha .16s ease-out}
+@keyframes mbRacha{from{transform:translate(-50%,-50%) scale(.35);opacity:0}}
+.mb-fx-rachadura.saindo{transition:opacity 1s;opacity:0}
+.mb-fx-patinha,.mb-fx-brilho,.mb-fx-neve{font-size:13px;animation:mbSobe .6s ease-out forwards}
+@keyframes mbSobe{to{transform:translate(-50%,-175%) scale(1.25) rotate(12deg);opacity:0}}
+#wrap.mb-treme{animation:mbTreme .22s ease-in-out}
+@keyframes mbTreme{30%{transform:translate(1.5px,1px)}65%{transform:translate(-1.5px,-.5px)}}
+/* peao fantasma voando entre casas + sombra que acompanha */
+.mb-ghost{position:fixed;z-index:64;pointer-events:none;margin:0;display:grid;place-items:center;
+  border-radius:50%;border:2px solid #f4c430;line-height:1;
+  background:linear-gradient(145deg,#fff8e1,#f4c430 55%,#c9920a);
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.9),inset 0 -3px 5px rgba(124,74,3,.55),0 10px 14px rgba(0,0,0,.45);
+  will-change:transform}
+.mb-ghost em{font-style:normal;display:block;will-change:transform}
+.mb-ghost-shadow{position:fixed;z-index:63;pointer-events:none;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(30,18,4,.55),transparent);will-change:transform,opacity}
+/* destaque da casa pisada: anel dourado macio, sem contorno duro */
+.c.mb-step{outline:none!important;box-shadow:inset 0 0 0 3px rgba(47,191,95,.9),inset 0 0 18px rgba(47,191,95,.45)!important;filter:brightness(1.12)}
+.c.mb-final{outline:none!important;box-shadow:inset 0 0 0 3px #f4c430,inset 0 0 22px rgba(244,196,48,.6)!important}
+/* camera dos dados: tabuleiro visivel atras, zoom macio, sem tela opaca */
 body.mb-dice-zoom #wrap{overflow:hidden}
-body.mb-dice-zoom #board{transform:rotateX(14deg) scale(1.3)}
-body.mb-dice-zoom.mb3d #board{transform:rotateX(14deg) scale(1.3)}
-#diceCam{background:radial-gradient(78% 68% at 50% 46%,transparent 42%,rgba(4,26,20,.55) 100%)}
-#dcTable{opacity:.55}
+body.mb-dice-zoom #board{transform:rotateX(15deg) scale(1.13)}
+body.mb-dice-zoom.mb3d #board{transform:rotateX(15deg) scale(1.13)}
+#diceCam{background:radial-gradient(72% 60% at 50% 44%,rgba(6,32,26,.08) 30%,rgba(4,26,20,.62) 100%);
+  transition:opacity .17s ease}
+#diceCam.saindo{opacity:0}
+#diceCam::after{display:none}
+#dcTable{opacity:.5;width:min(620px,92vw);bottom:6%}
+#dcDice{bottom:30%}
+.face{background:linear-gradient(145deg,#ffffff,#eef0f2 42%,#c9ced6 78%,#aab2bd);
+  border:2px solid rgba(150,120,40,.55);
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.7),inset -10px -12px 22px rgba(70,80,95,.28),inset 8px 10px 18px rgba(255,255,255,.95),0 4px 10px rgba(0,0,0,.25)}
+#dcResult .eq{box-shadow:0 18px 38px rgba(0,0,0,.5),0 0 0 5px rgba(244,196,48,.32)}
+#dcHint{font-size:13.5px;opacity:.92}
+@media(max-width:699px){#dcDice{bottom:32%}#dcTable{bottom:9%}}
 @media(prefers-reduced-motion:reduce){
-  .c .p span[class*="mb-anim-pz"]{animation:none}
   #wrap.mb-treme{animation:none}
   .mb-fx{animation:none}
   body.mb-dice-zoom #board{transform:none}
+  #diceCam{transition:none}
 }
 </style>
 <script id="peoes-anim-js">
@@ -4819,12 +4877,12 @@ window.__mbPeaoFx=function(i,pc,dir,final,cell){
   if(reduced||!cell)return;
   if(pc===0){spawn(cell,'mb-fx-neve','❄',650,-8,6)}
   else if(pc===1){rachar(cell);tremer()}
-  else if(pc===2){spawn(cell,'mb-fx-poeira','',560,-10,8);spawn(cell,'mb-fx-poeira','',650,-18,11)}
-  else if(pc===3){spawn(cell,'mb-fx-onda','〜',620,0,10);spawn(cell,'mb-fx-onda','〜',720,-12,14)}
+  else if(pc===2){spawn(cell,'mb-fx-poeira','',520,-9,8)}
+  else if(pc===3){spawn(cell,'mb-fx-onda','〜',580,0,10)}
   else if(pc===4){spawn(cell,'mb-fx-patinha','🐾',650,-8,8)}
   else if(pc===5){spawn(cell,'mb-fx-patinha','🪶',650,8,4)}
   else if(pc===6){spawn(cell,'mb-fx-patinha','🐾',600,6,9)}
-  else if(pc===7){spawn(cell,'mb-fx-brilho','✨',680,-10,-8);spawn(cell,'mb-fx-brilho','✨',780,12,-4)}
+  else if(pc===7){spawn(cell,'mb-fx-brilho','✨',640,-8,-8)}
 };
 /* ---------- sons sintetizados de cada peao (respeita o toggle) ---------- */
 var ac=null,noiseBuf=null;
@@ -4858,7 +4916,7 @@ function ruido(dur,vol,freq,delay){
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
   src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t);src.stop(t+dur+.03);
 }
-function rugido(){tom(95,48,.55,.3,'sawtooth',0);tom(64,38,.6,.24,'square',.03);ruido(.5,.12,420,0)}
+function rugido(){tom(95,48,.5,.2,'sawtooth',0);tom(64,38,.55,.16,'square',.03);ruido(.45,.08,420,0)}
 window.__mbPeaoSom=function(pc,k,steps){
   if(!somLigado())return;
   if(pc===0){if(k%2)tom(1150,1500,.07,.05,'sine',0)}                    /* pinguim: piadinho */
@@ -4878,7 +4936,7 @@ window.__mbPeaoInicio=function(pc){
 };
 window.__mbPeaoFim=function(pc){
   if(!somLigado())return;
-  if(pc===1)rugido();
+  if(pc===1){tom(68,34,.18,.26,'sine',0);ruido(.14,.13,300,0)}
   else if(pc===6){tom(720,980,.16,.09,'sine',0);tom(980,640,.22,.09,'sine',.15)} /* miado */
   else if(pc===4){tom(440,200,.09,.13,'square',0)}
   else if(pc===7){[1568,2093,2637].forEach(function(f,i){tom(f,f,.24,.06,'sine',i*.08)})}
