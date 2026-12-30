@@ -559,7 +559,7 @@ if(p.jail){dbl=0;if(a!=b){if(p.jail<3){p.jail++;say('Nada de dupla… continua n
 else if(a==b){dbl++;if(dbl>=3){say('Três duplas seguidas?! Aí é cadeia na hora, sem choro 🚔');jail();return after()}}
 else dbl=0;
 move(roll)};
-if(window.diceCam)diceCam(p,a,b,proceed);else proceed()}
+if(!dados3d(p,a,b,proceed)){if(window.diceCam)diceCam(p,a,b,proceed);else proceed()}}
 let R3;
 const at=i=>{const[r,c]=i<=10?[11,11-i]:i<=20?[21-i,1]:i<=30?[1,i-19]:[i-29,11];return[(c-6)*2,(r-6)*2]};
 function piece(z,color){const g=new THREE.Group(),M=c=>new THREE.MeshStandardMaterial({color:c,metalness:.55,roughness:.28}),sil=M(0xd5dde4);
@@ -596,19 +596,34 @@ function init3(){const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRat
 const plane=(w,m)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,w),m);o.rotation.x=-1.5708;sc.add(o);return o};const mesa=plane(28,new THREE.MeshStandardMaterial({color:0x6b3f22,roughness:.8}));mesa.position.y=-.09;mesa.receiveShadow=true;const centro=plane(18.02,new THREE.MeshStandardMaterial({map:centerTex(),roughness:.9}));centro.position.y=-.03;centro.receiveShadow=true;
 B.forEach((s,i)=>{const[x,z]=at(i);const o=plane(1.98,new THREE.MeshStandardMaterial({map:tile(i),roughness:.85}));o.position.set(x,0,z);o.receiveShadow=true});
 const coins=new THREE.Group();const gold=new THREE.MeshStandardMaterial({color:0xf4c430,metalness:.85,roughness:.25});for(let i=0;i<26;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.09,22),gold);const an=i/26*Math.PI*2;c.position.set(Math.cos(an)*13.6,0,Math.sin(an)*13.6);c.userData.y=.9+(i%5)*.55;c.rotation.x=Math.PI/2;coins.add(c)}sc.add(coins);R3={r,sc,cam:new THREE.PerspectiveCamera(50,1,.1,120),tk:new THREE.Group(),coins};sc.add(R3.tk)}
+function lente(){const{r,cam}=R3;r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?68:48;cam.updateProjectionMatrix()}
+function dados3d(p,a,b,done){if(!window.THREE||matchMedia('(prefers-reduced-motion: reduce)').matches)return false;try{R3||init3();$('cine').style.display='block';lente()}catch(e){$('cine').style.display='none';return false}
+const{r,sc,cam,tk,coins}=R3;tk.clear();coins.visible=false;
+const ds=[a,b].map(v=>{const m=dieMesh(v);m.scale.setScalar(1.25);tk.add(m);return m});
+const cap=$('cap');cap.textContent='🎲 '+p.n+' jogou os dados…';if(window.sfx)sfx.dados();
+const t0=performance.now(),V=(x,y,z)=>new THREE.Vector3(x,y,z),DUR=2000;let over=false;
+const end=()=>{if(over)return;over=true;$('cine').style.display='none';done()};$('skip').onclick=end;
+(function frame(now){if(over)return;const t=Math.max(0,(now||t0)-t0),u=Math.min(1,t/DUR),q=1-u,go=1-q*q*q;
+ds.forEach((m,i)=>{const s=i?1:-1,pulo=Math.abs(Math.sin(u*Math.PI*3.5+i*.4))*q*q*3.2;
+m.rotation.set(q*q*(11+i*2),(i?-.4:.5)+q*q*4*s,q*q*9*s);
+m.position.set(s*1.3+s*q*.6,.72+pulo+Math.abs(Math.sin(m.rotation.x)*Math.sin(m.rotation.z))*.25*q,7-go*5)});
+const z=(ds[0].position.z+ds[1].position.z)/2,e=Math.min(1,t/700),k=e*e*(3-2*e),fim=Math.max(0,Math.min(1,(t-DUR)/500));
+cam.position.lerpVectors(V(0,16,14),V(3.2*(1-fim),3+fim*3,z+6.5-fim*2),k);cam.lookAt(V(0,.7,z));
+if(u===1)cap.textContent='🎲 '+a+' + '+b+' = '+(a+b)+(a===b?'  ·  Dupla!':'');
+r.render(sc,cam);if(t>DUR+1200)return end();requestAnimationFrame(frame)})();return true}
 function cine(p,n,done){try{R3||init3()}catch(e){return done()}
-const{r,sc,cam,tk,coins}=R3;$('cine').style.display='block';r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();tk.clear();
+const{r,sc,cam,tk,coins}=R3;$('cine').style.display='block';lente();tk.clear();coins.visible=false;const ms=p.ai?340:500;
 h.forEach((c,i)=>{if(!c)return;const[x,z]=at(i),m=c==5?1:c;for(let k=0;k<m;k++){const w=c==5?.9:.36,g=new THREE.Group(),mat=v=>new THREE.MeshStandardMaterial({color:v}),a=new THREE.Mesh(new THREE.BoxGeometry(w,w*.8,w),mat(c==5?0xd63333:0x35b56a)),t=new THREE.Mesh(new THREE.ConeGeometry(w*.8,w*.6,4),mat(c==5?0x7a1c16:0x126035));a.position.y=w*.4;t.position.y=w*1.1;t.rotation.y=.785;g.add(a,t);g.position.set(c==5?x:x-.66+k*.44,0,z-.55);g.traverse(o=>{o.castShadow=true});tk.add(g)}});
 let me;P.forEach((q,k)=>{if(q.out)return;const g=piece(q.pc,PC[k]),[x,z]=at(q.pos);g.position.set(x+(q==p?0:(k-1.5)*.35),0,z+(q==p?0:.55));if(q==p)me=g;else g.scale.setScalar(.7);g.traverse(o=>{o.castShadow=true});tk.add(g)});const dm1=dieMesh(D[0]),dm2=dieMesh(D[1]);dm1.position.set(-1.5,.58,3.1);dm2.position.set(1.5,.58,3.1);dm1.rotation.y=.5;dm2.rotation.y=-.42;tk.add(dm1,dm2);
 $('cap').textContent=p.n+': '+(n>0?'andando ':'voltando ')+Math.abs(n)+' casas'+(n>0&&n===roll?'  ·  🎲 '+D[0]+' + '+D[1]+' = '+roll:'');
 const from=p.pos,dir=Math.sign(n),steps=Math.abs(n),sq=k=>at((from+dir*k+80)%40),t0=performance.now(),V=(x,y,z)=>new THREE.Vector3(x,y,z);let over=false,last=0;
 const end=()=>{if(over)return;over=true;$('cine').style.display='none';done()};$('skip').onclick=end;
-(function frame(now){if(over)return;const t=Math.max(0,(now||t0)-t0),down=Math.min(1,t/1200),e=down*down*(3-2*down),w=Math.min(steps,Math.max(0,(t-1300)/420)),k=Math.min(steps-1,w|0),f=w-k,a=sq(k),b=sq(k+1),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;
+(function frame(now){if(over)return;const t=Math.max(0,(now||t0)-t0),down=Math.min(1,t/1200),e=down*down*(3-2*down),w=Math.min(steps,Math.max(0,(t-1300)/ms)),k=Math.min(steps-1,w|0),f=w-k,a=sq(k),b=sq(k+1),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;
 if((w|0)>last){last=w|0;if(window.sfx)sfx.passo()}
-me.position.set(x,w<steps?Math.sin(f*Math.PI)*.8:0,z);me.rotation.y=Math.atan2(-(b[1]-a[1]),b[0]-a[0]);
-const out=Math.max(Math.abs(x),Math.abs(z))||1,near=V(x+x/out*3.5,3.6,z+z/out*3.5),top=V(0,30,.1);
-near.x+=Math.sin(t/850)*.45*e;cam.position.lerpVectors(top,near,e);if(coins){coins.rotation.y=t/4600;coins.children.forEach((c,i)=>{c.rotation.y=t/520+i;c.position.y=c.userData.y+Math.sin(t/620+i)*.2})}cam.lookAt(V(0,0,0).lerp(V(x,.6,z),e));r.render(sc,cam);
-if(t>2100+steps*420)return end();requestAnimationFrame(frame)})()}
+const ar=w<steps&&t>1300?Math.sin(f*Math.PI):0,chao=t>1300&&w<steps?1-ar:0;me.position.set(x,ar*1.3,z);me.scale.set(1.2+chao*.12,1.2+ar*.15-chao*.18,1.2+chao*.12);me.rotation.y=Math.atan2(-(b[1]-a[1]),b[0]-a[0]);
+const out=Math.max(Math.abs(x),Math.abs(z))||1,near=V(x+x/out*5,2.1,z+z/out*5),top=V(0,30,.1);
+cam.position.lerpVectors(top,near,e);if(coins){coins.rotation.y=t/4600;coins.children.forEach((c,i)=>{c.rotation.y=t/520+i;c.position.y=c.userData.y+Math.sin(t/620+i)*.2})}cam.lookAt(V(0,0,0).lerp(V(x,.8,z),e));r.render(sc,cam);
+if(t>2100+steps*ms)return end();requestAnimationFrame(frame)})()}
 function move(n){const p=P[cur];if(!p.ai&&window.THREE){phase='anim';draw();return cine(p,n,()=>advance(n))}advance(n)}
 function advance(n){const p=P[cur],to=(p.pos+n+40)%40;if(n>0&&p.pos+n>=40){p.m+=bonus;log(p.n+' passou na largada e pegou R$'+bonus+' 🏁')}p.pos=to;land()}
 function land(){const p=P[cur],i=p.pos,s=B[i],o=own[i];say(p.n+' parou em '+s.n+' 👀');info(i);
@@ -2675,6 +2690,7 @@ move=function(n){
   const passStart=n>0&&from+n>=40;
   animating=true;skipAnim=false;
   phase='anim';
+  if(window.THREE&&!reduced){draw();return cine(p,n,()=>{animating=false;advance(n)})}
   say('🚶 '+p.n+(n>0?' andando ':' voltando ')+steps+(steps===1?' casa…':' casas…'));
   draw();highlight(from,false);
   skipBtn.classList.add('show');
@@ -4961,6 +4977,64 @@ draw=function(){
 };
 syncBack();
 window.__mbHudLimpo={syncBack:syncBack,limparActs:limparActs};
+})();
+</script>
+
+<style id="mb-3d-humanizado-css">
+/* ===== 3D + humanizado 100%: profundidade de mesa de verdade ===== */
+body{background:
+ radial-gradient(120% 90% at 50% -10%,rgba(255,214,120,.20),transparent 55%),
+ repeating-linear-gradient(93deg,rgba(0,0,0,.14) 0 3px,transparent 3px 92px),
+ repeating-linear-gradient(0deg,rgba(255,220,170,.05) 0 2px,transparent 2px 7px),
+ linear-gradient(160deg,#7a4a24,#5a3418 45%,#3d2210)!important}
+/* menu: cartao de papel sobre a mesa, com sombra e leve torto */
+#menu .tela{transform:rotate(-.4deg);
+ box-shadow:0 2px 0 rgba(255,255,255,.65) inset,0 -14px 24px rgba(120,80,30,.18) inset,
+  0 6px 0 rgba(90,55,20,.55),0 18px 34px rgba(0,0,0,.55),0 44px 80px rgba(0,0,0,.45)!important;
+ transition:transform .35s cubic-bezier(.2,1.2,.35,1)}
+#menu h1,.titulo{ text-shadow:0 1px 0 #fff3c4,0 2px 0 #d9a521,0 3px 0 #b9820a,0 5px 0 #8a5a00,0 9px 16px rgba(0,0,0,.5)!important;
+ letter-spacing:.5px}
+/* botoes metalicos apertaveis */
+#menu button,.a,button.big{transform:translateY(0);
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -8px 14px rgba(0,0,0,.28),
+  0 5px 0 rgba(0,0,0,.45),0 12px 20px rgba(0,0,0,.38)!important;
+ transition:transform .08s ease,box-shadow .08s ease,filter .15s}
+#menu button:active,.a:active,button.big:active{transform:translateY(4px);
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.6),inset 0 -4px 8px rgba(0,0,0,.3),
+  0 1px 0 rgba(0,0,0,.45),0 5px 10px rgba(0,0,0,.35)!important}
+/* tabuleiro: espessura de madeira + sombra projetada na mesa */
+body.mb3d #board{
+ box-shadow:0 3px 0 #7a4a24,0 7px 0 #5f3717,0 12px 0 #472810,0 18px 0 #331b09,
+  0 34px 46px rgba(0,0,0,.62),0 70px 90px rgba(0,0,0,.42),
+  inset 0 2px 0 rgba(255,235,190,.7),inset 0 0 0 3px rgba(212,160,32,.75)!important}
+body.mb3d #board .c{
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 -5px 7px rgba(90,60,20,.28),
+  inset 2px 0 4px rgba(255,255,255,.35),0 2px 3px rgba(0,0,0,.25)!important}
+body.mb3d #board .c i{box-shadow:inset 0 2px 2px rgba(255,255,255,.8),inset 0 -4px 5px rgba(0,0,0,.35),0 2px 3px rgba(0,0,0,.35)!important}
+/* peoes medalha 3D */
+body.mb3d .p span{
+ box-shadow:0 3px 0 rgba(120,80,0,.8),0 8px 12px rgba(0,0,0,.5),
+  inset 0 2px 3px rgba(255,255,255,.9),inset 0 -4px 6px rgba(120,80,0,.55)!important}
+body.mb3d .hs svg{filter:drop-shadow(0 6px 5px rgba(0,0,0,.5))}
+/* paineis/crachas tortos de papel */
+.panel{transform:rotate(-.3deg);box-shadow:0 10px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.7)!important}
+.panel:nth-child(even){transform:rotate(.35deg)}
+#humFala{transform:rotate(-1deg);box-shadow:0 14px 28px rgba(0,0,0,.5)!important}
+/* voltar e atualizar com profundidade */
+#mbBack,#mbUpdate{box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 5px 0 rgba(0,0,0,.4),0 12px 20px rgba(0,0,0,.45)!important}
+#mbBack:active,#mbUpdate:active{transform:translateY(3px)}
+@media(prefers-reduced-motion:reduce){
+ #menu .tela,.panel{transform:none;transition:none}
+ #menu button,.a,button.big{transition:none}}
+</style>
+<script id="mb-humanizado-extra">
+/* falas extras naturais no comentarista, sem mexer em regra */
+(function(){"use strict";
+var extras=["🎙️ A mesa tá pegando fogo, gente! 🔥","🎙️ Quem diria: amizade e aluguel não combinam 😅","🎙️ Olha a cara de quem tá calculando o próximo passo…","🎙️ Esse dado hoje tá com personalidade própria 🎲","🎙️ Silêncio na mesa… é tensão de magnata!"];
+var box=document.getElementById('humNarrTxt');if(!box)return;
+setInterval(function(){var m=document.getElementById('menu');
+ if(m&&!m.hidden)return; if(document.hidden)return;
+ if(Math.random()<.35)box.textContent=extras[Math.random()*extras.length|0];},45000);
 })();
 </script>
 </body></html>
