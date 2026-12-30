@@ -5333,4 +5333,396 @@ window.__mbDinamico={pintarTopo:pintarTopo,pintarJogadores:pintarJogadores,
 })();
 </script>
 
+
+<style id="mb-preparacao-css">
+/* ===== Preparação da partida + vender cartas + timer ===== */
+#tPrep label{display:block;text-align:left;font-weight:800;margin:10px 0}
+#tPrep select{width:100%;min-height:48px;font-size:17px;border-radius:12px;
+  border:2.5px solid #24351f;padding:8px 10px;background:#fffdf4;color:#24351f}
+#tPrep .mb-prep-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:520px){#tPrep .mb-prep-grid{grid-template-columns:1fr}}
+#mbTimer{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;
+  background:rgba(255,253,244,.92);border:2px solid #24351f;
+  box-shadow:2px 2px 0 rgba(36,53,31,.45);white-space:nowrap}
+#mbTimer.acabando{background:linear-gradient(180deg,#ffb3ab,#f0445c);color:#fff}
+#mbSell{position:fixed;inset:0;z-index:71;display:none;align-items:center;justify-content:center;
+  padding:14px;background:rgba(4,20,14,.62)}
+#mbSell.open{display:flex}
+#mbSellBox{width:min(560px,96vw);max-height:86dvh;overflow:auto;border-radius:18px;
+  background:linear-gradient(165deg,#fffdf4,#f3ead2);color:#24351f;
+  border:3px solid #24351f;box-shadow:6px 8px 0 rgba(0,0,0,.4);padding:16px}
+#mbSellBox h2{margin:0 40px 8px 0;font:900 21px Georgia,serif}
+#mbSellClose{position:sticky;float:right;width:42px;height:42px;border-radius:50%;
+  border:2.5px solid #24351f;background:#fff6d8;color:#24351f;cursor:pointer;
+  font:900 19px system-ui,sans-serif;box-shadow:2px 3px 0 rgba(36,53,31,.5)}
+.mb-sell-btn{min-height:42px;padding:9px 14px;border-radius:999px;font-size:13px;white-space:nowrap}
+.mb-sell-btn:disabled{opacity:.45}
+</style>
+<script id="mb-preparacao-js">
+/* ===== Pedidos do Luan: preparação (2–8 jogadores, personagem, regras,
+   minutos mín. 15), vender minhas cartas e falência automática ===== */
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var menu=$('menu');if(!menu)return;
+var RIVAIS=['Batata319','Samsung77','Espinafre26','Coxinha404','Pipoca88','Chinelo42','Abacaxi55'];
+var config={jogadores:5,minutos:15,emprestimo:true};
+var timerRestante=null,prepStart=false,falindo=false;
+function fmt(v){return 'R$'+Math.round(+v||0).toLocaleString('pt-BR')}
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){
+  return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function online(){try{return typeof NET!=='undefined'&&NET&&NET.live}catch(e){return false}}
+function meuIndice(){
+  try{
+    if(online()&&typeof NET.me==='number')return NET.me;
+    if(typeof P!=='undefined'&&P)for(var i=0;i<P.length;i++)if(!P[i].ai)return i;
+  }catch(e){}
+  return 0;
+}
+function patrimonio(k){
+  var p=P[k];if(!p||p.out)return 0;
+  var v=p.m;
+  B.forEach(function(s,i){if(own[i]===k){v+=s.p||0;if(h[i])v+=h[i]*(HC[s.g]||0)}});
+  try{v-=dividas(p).reduce(function(a,d){return a+d.v},0)}catch(e){}
+  v-=Math.max(0,Math.min(5000,+p.bankDebt||0));
+  return v;
+}
+function qtdProps(k){var n=0;B.forEach(function(s,i){if(own[i]===k)n++});return n}
+
+/* ---------- tela de preparação (depois de Jogar) ---------- */
+var prep=document.createElement('div');
+prep.className='tela';prep.id='tPrep';prep.hidden=true;
+prep.innerHTML='<h2>🎲 Preparar a partida</h2>'
+ +'<p class="hum-sub">Escolhe do teu jeito e bora pra mesa 😎</p>'
+ +'<div class="mb-prep-grid">'
+ +'<label>Quantos jogadores? (máx. 8)<select id="mbPrepN">'
+ +[2,3,4,5,6,7,8].map(function(n){
+    return '<option value="'+n+'"'+(n===5?' selected':'')+'>'+n+' jogadores'
+      +(n===2?' (você + 1 rival)':' (você + '+(n-1)+' rivais)')+'</option>'}).join('')
+ +'</select></label>'
+ +'<label>Teu personagem (peão)<select id="mbPrepPawn"></select></label>'
+ +'<label>Tempo de partida<select id="mbPrepMin">'
+ +'<option value="15" selected>15 minutos</option><option value="30">30 minutos</option>'
+ +'<option value="45">45 minutos</option><option value="60">60 minutos</option>'
+ +'<option value="0">Sem limite de tempo</option></select></label>'
+ +'<label>Velocidade dos rivais<select id="mbPrepVel">'
+ +'<option value="900" selected>De boa 😌</option><option value="1800">Sem pressa 🐢</option>'
+ +'<option value="350">Voando 🚀</option></select></label>'
+ +'<label>Empréstimo do banco<select id="mbPrepLoan">'
+ +'<option value="1" selected>Ligado 🏦 (até R$5.000)</option>'
+ +'<option value="0">Desligado 🚫</option></select></label>'
+ +'<label>Regra da casinha<select id="mbPrepRule">'
+ +'<option value="3" selected>Precisa de 3 propriedades</option>'
+ +'<option value="1">Pode desde a 1ª 😏</option>'
+ +'<option value="set">Todas da mesma cor 🎨</option></select></label>'
+ +'</div>'
+ +'<p class="hum-sub">⏱️ Quando o tempo acabar, vence quem tiver o maior patrimônio.</p>'
+ +'<button class="a" id="mbPrepGo" type="button">▶ Começar a partida!</button>'
+ +'<button class="a" data-t="t0" type="button">← Voltar</button>';
+menu.appendChild(prep);
+var pawnSel=$('mbPrepPawn');
+function pintarPeoes(){
+  var pc=$('pc'),atual=pc?+pc.value:2;
+  pawnSel.innerHTML=PZ.map(function(z,i){
+    return '<option value="'+i+'"'+(i===atual?' selected':'')+'>'+z[0]+' '+z[1]+'</option>'}).join('');
+}
+pintarPeoes();
+pawnSel.onchange=function(){
+  var pc=$('pc');if(pc){pc.value=pawnSel.value;try{bon()}catch(e){}}
+};
+prep.querySelector('[data-t="t0"]').onclick=function(){
+  menu.querySelectorAll('.tela').forEach(function(el){el.hidden=el.id!=='t0'});
+};
+function mostrarPrep(){
+  pintarPeoes();
+  var vel=$('vel');if(vel)$('mbPrepVel').value=vel.value;
+  var rule=$('rule');if(rule)$('mbPrepRule').value=rule.value;
+  menu.querySelectorAll('.tela').forEach(function(el){el.hidden=el.id!=='tPrep'});
+  menu.hidden=false;
+}
+var play=$('play');
+if(play)play.onclick=mostrarPrep;
+
+var carregando=false;
+$('mbPrepGo').onclick=function(){
+  if(carregando)return;
+  var n=Math.max(2,Math.min(8,+$('mbPrepN').value||5));
+  var minutos=+$('mbPrepMin').value;
+  if(minutos>0&&minutos<15)minutos=15; /* mínimo de 15 minutos */
+  config={jogadores:n,minutos:minutos,emprestimo:$('mbPrepLoan').value==='1'};
+  var pc=$('pc');if(pc)pc.value=pawnSel.value;
+  var vel=$('vel');if(vel)vel.value=$('mbPrepVel').value;
+  var rule=$('rule');if(rule)rule.value=$('mbPrepRule').value;
+  carregando=true;
+  var loading=$('mbLoading');
+  if(loading){
+    var span=loading.querySelector('span');
+    if(span)span.textContent=RIVAIS.slice(0,n-1).join(', ')+' já tão chegando';
+    loading.hidden=false;loading.classList.add('show');
+  }
+  var reduced=false;
+  try{reduced=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+  setTimeout(function(){
+    try{
+      $('n').value=String(n);$('m').value='1';
+      $('cash').value='1500';$('bonus').value='200';
+      if(typeof whoRows==='function')whoRows();
+      var solo=$('solo'),nm0=$('nm0');
+      if(nm0)nm0.value=(solo&&solo.value.trim())?solo.value.trim().slice(0,14):'Jogador 1';
+      for(var i=1;i<n;i++){
+        var nm=$('nm'+i),pz=$('pz'+i);
+        if(nm)nm.value=RIVAIS[i-1];
+        if(pz&&pc)pz.value=String((+pc.value+i)%8);
+      }
+      var pz0=$('pz0');if(pz0&&pc)pz0.value=pc.value;
+      timerRestante=minutos>0?minutos*60:null;
+      prepStart=true;
+      start(true); /* partida nova, sempre */
+    }catch(e){
+      menu.querySelectorAll('.tela').forEach(function(el){el.hidden=el.id!=='tPrep'});
+      menu.hidden=false;
+    }
+    if(loading){loading.classList.remove('show');loading.hidden=true}
+    carregando=false;
+    pintarTimer();
+  },reduced?250:950);
+};
+
+/* partida fora da preparação (online/personalizada): sem timer, empréstimo ligado */
+if(typeof start==='function'){
+  var origStart=start;
+  start=function(custom){
+    if(!prepStart){timerRestante=null;config.emprestimo=true}
+    prepStart=false;
+    origStart(custom);
+    pintarTimer();
+  };
+}
+
+/* ---------- timer da partida ---------- */
+var bar=$('mbTopBar'),timerChip=null;
+if(bar){
+  timerChip=document.createElement('span');
+  timerChip.id='mbTimer';timerChip.title='Tempo que falta pra partida acabar';
+  timerChip.hidden=true;
+  var propsBtn=$('mbPropsDisp');
+  if(propsBtn)bar.insertBefore(timerChip,propsBtn);else bar.appendChild(timerChip);
+}
+function pintarTimer(){
+  if(!timerChip)return;
+  if(timerRestante==null||menu.hidden===false&&phase==='over'){timerChip.hidden=true;return}
+  if(timerRestante==null){timerChip.hidden=true;return}
+  var s=Math.max(0,timerRestante);
+  var mm=String(Math.floor(s/60)).padStart(2,'0');
+  var ss=String(s%60).padStart(2,'0');
+  timerChip.hidden=false;
+  timerChip.textContent='⏱️ '+mm+':'+ss;
+  timerChip.classList.toggle('acabando',s<=60);
+}
+function acabarTempo(){
+  if(phase==='over')return;
+  var vivos=P.map(function(p,k){return{k:k,w:patrimonio(k)}})
+    .filter(function(r){return !P[r.k].out})
+    .sort(function(a,b){return b.w-a.w});
+  if(!vivos.length)return;
+  var win=vivos[0];
+  phase='over';dbl=0;
+  try{clearTimeout(timer)}catch(e){}
+  log('⏱️ O tempo acabou! '+P[win.k].n+' venceu com '+fmt(win.w)+' de patrimônio 🏆');
+  draw();
+  say('⏱️ Tempo esgotado! '+P[win.k].n+' é o dono da mesa com '+fmt(win.w)+' de patrimônio! 🏆');
+}
+setInterval(function(){
+  if(timerRestante==null||document.hidden||!menu.hidden)return;
+  if(typeof P==='undefined'||!P||phase==='over')return;
+  if(timerRestante>0)timerRestante--;
+  pintarTimer();
+  if(timerRestante<=0&&['roll','buy','build','end'].indexOf(phase)>=0)acabarTempo();
+},1000);
+
+/* ---------- vender minhas cartas ---------- */
+var sellModal=document.createElement('div');sellModal.id='mbSell';
+sellModal.setAttribute('role','dialog');sellModal.setAttribute('aria-modal','true');
+sellModal.innerHTML='<div id="mbSellBox"><button id="mbSellClose" type="button" '
+ +'aria-label="Fechar vender cartas">✕</button><h2>💸 Vender minhas cartas</h2>'
+ +'<div id="mbSellBody"></div></div>';
+document.body.appendChild(sellModal);
+function vendedor(){
+  if(online())return meuIndice();
+  if(typeof P!=='undefined'&&P&&P[cur]&&!P[cur].ai)return cur;
+  return meuIndice();
+}
+function podeVender(){
+  if(typeof P==='undefined'||!P||menu.hidden===false)return false;
+  if(['over','anim','dice','trade','auction','draw'].indexOf(phase)>=0)return false;
+  if(online()&&cur!==NET.me)return false;
+  var k=vendedor();
+  return P[k]&&!P[k].out;
+}
+function pintarVender(){
+  var k=vendedor(),p=P[k],body=$('mbSellBody');
+  var minhas=[];
+  B.forEach(function(s,i){if(own[i]===k)minhas.push(i)});
+  var html='<p>'+esc(p.n)+', você tem <b>'+fmt(p.m)+'</b>. '
+    +'O banco paga <b>metade do preço</b> — vende só se estiver apertado! 😬</p>';
+  if(!podeVender())
+    html+='<p>Agora não rola vender 😅 '+(online()?'Espera a tua vez.':'Espera a animação terminar.')+'</p>';
+  if(!minhas.length)
+    html+='<p>Você não tem nenhuma carta pra vender ainda 😅</p>';
+  html+=minhas.map(function(i){
+    var s=B[i],btn='',sub='';
+    if(h[i]>0){
+      var v=Math.floor(HC[s.g]/2);
+      sub=(h[i]===5?'Hotel 🏨':'Casinhas: '+h[i])+' · vender 1 por '+fmt(v)
+        +' (casinha vende antes da carta)';
+      btn='<button class="a mb-sell-btn" data-mb-sell-house="'+i+'"'
+        +(podeVender()?'':' disabled')+'>Vender '+(h[i]===5?'o hotel':'1 casinha')+'</button>';
+    }else if(typeof solta==='function'&&solta(i)){
+      sub='Banco paga metade: '+fmt(Math.floor(s.p/2))+' (preço '+fmt(s.p)+')';
+      btn='<button class="a mb-sell-btn" data-mb-sell-prop="'+i+'"'
+        +(podeVender()?'':' disabled')+'>Vender carta</button>';
+    }else{
+      sub='Venda as casinhas desta cor antes de vender a carta.';
+      btn='<button class="a mb-sell-btn" disabled>Vender carta</button>';
+    }
+    var cor=s.t==='s'&&typeof G!=='undefined'?G[s.g]:'#d9c98a';
+    return '<div class="mb-prop"><i style="background:'+esc(cor)+'"></i>'
+      +'<b>'+esc(s.n)+'<small>'+sub+'</small></b>'+btn+'</div>';
+  }).join('');
+  body.innerHTML=html;
+  body.querySelectorAll('[data-mb-sell-house]').forEach(function(b){
+    b.onclick=function(){
+      var i=+b.dataset.mbSellHouse,v=Math.floor(HC[B[i].g]/2);
+      if(!confirm('Vender '+(h[i]===5?'o hotel':'1 casinha')+' de '+B[i].n+' por '+fmt(v)+'?'))return;
+      h[i]--;P[k].m+=v;
+      log(P[k].n+' vendeu '+(h[i]===4?'o hotel':'uma casinha')+' de '+B[i].n+' por '+fmt(v)+' 💸');
+      say('Você recebeu '+fmt(v)+' do banco 💸');
+      draw();pintarVender();
+    };
+  });
+  body.querySelectorAll('[data-mb-sell-prop]').forEach(function(b){
+    b.onclick=function(){
+      var i=+b.dataset.mbSellProp,v=Math.floor(B[i].p/2);
+      if(!confirm('Vender a carta de '+B[i].n+' ao banco por '+fmt(v)+'?'))return;
+      delete own[i];h[i]=0;P[k].m+=v;
+      log(P[k].n+' vendeu '+B[i].n+' ao banco por '+fmt(v)+' 💸');
+      say('Você recebeu '+fmt(v)+' do banco 💸');
+      draw();
+      if(qtdProps(k))pintarVender();else fecharVender();
+    };
+  });
+}
+function abrirVender(){pintarVender();sellModal.classList.add('open')}
+function fecharVender(){sellModal.classList.remove('open')}
+$('mbSellClose').onclick=fecharVender;
+sellModal.addEventListener('click',function(e){if(e.target===sellModal)fecharVender()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')fecharVender()});
+if(bar){
+  var sellBtnTop=document.createElement('button');
+  sellBtnTop.className='a mb-prop-btn';sellBtnTop.type='button';
+  sellBtnTop.id='mbSellTop';sellBtnTop.textContent='💸 Vender minhas cartas';
+  sellBtnTop.onclick=abrirVender;
+  bar.appendChild(sellBtnTop);
+}
+
+/* ---------- falência automática: sem propriedade E sem dinheiro ---------- */
+function checarFalencia(){
+  if(falindo||menu.hidden===false)return false;
+  if(typeof P==='undefined'||!P||!P.length||phase==='over')return false;
+  if(['anim','dice','trade','auction','draw'].indexOf(phase)>=0)return false;
+  if(online()&&!NET.host)return false; /* online: host decide, estado sincroniza */
+  var caiu=[];
+  P.forEach(function(p,k){
+    if(p.out)return;
+    if(p.m<=0&&qtdProps(k)===0){
+      p.m=0;p.out=true;p.jail=0;p.dv=[];p.bankDebt=0;
+      caiu.push(k);
+    }
+  });
+  if(!caiu.length)return false;
+  falindo=true;
+  caiu.forEach(function(k){
+    log(P[k].n+' ficou sem propriedade e sem dinheiro: faliu automaticamente 💸');
+  });
+  var vivos=P.filter(function(p){return !p.out});
+  if(vivos.length===1){
+    phase='over';dbl=0;
+    try{clearTimeout(timer)}catch(e){}
+  }else if(P[cur]&&P[cur].out){
+    dbl=0;phase='end';
+  }
+  falindo=false;
+  return caiu;
+}
+
+/* empréstimo desligado vale também pros rivais */
+if(typeof pay==='function'){
+  var origPay=pay;
+  pay=function(k,v,to){
+    var p=(typeof P!=='undefined'&&P)?P[k]:null;
+    if(!config.emprestimo&&p&&p.ai&&!p.out){
+      var d=p.bankDebt||0;p.bankDebt=5000;
+      origPay(k,v,to);
+      if(!p.out)p.bankDebt=d;
+      return;
+    }
+    origPay(k,v,to);
+  };
+}
+if(typeof bot==='function'){
+  var origBot=bot;
+  bot=function(){
+    var p=(typeof P!=='undefined'&&P)?P[cur]:null;
+    var d0=p?(p.bankDebt||0):0;
+    origBot();
+    if(!config.emprestimo&&p&&!p.out&&(p.bankDebt||0)>d0){
+      p.m-=(p.bankDebt-d0);p.bankDebt=d0;
+    }
+  };
+}
+
+/* draw: falência antes de pintar, timer/empréstimo depois */
+if(typeof draw==='function'){
+  var origDraw=draw;
+  draw=function(){
+    var caiu=null;
+    try{caiu=checarFalencia()}catch(e){}
+    /* revanche depois do tempo: relógio recomeça */
+    if(timerRestante!=null&&timerRestante<=0&&phase!=='over'&&config.minutos>0
+       &&menu.hidden&&typeof P!=='undefined'&&P&&P.length)
+      timerRestante=config.minutos*60;
+    origDraw();
+    try{
+      pintarTimer();
+      if(!config.emprestimo){
+        var acts=$('acts');
+        if(acts){var bb=acts.querySelector('#mbBankAct');if(bb)bb.remove()}
+        ['mbBankBtn','ajBanco'].forEach(function(id){
+          var b=$(id);if(b){b.disabled=true;b.style.opacity='.45';
+            b.title='Empréstimo do banco desligado nesta partida 🚫'}
+        });
+      }
+      if(caiu&&caiu.length){
+        var nomes=caiu.map(function(k){return P[k].n}).join(', ');
+        if(phase==='over'){
+          var vivo=P.find(function(p){return !p.out});
+          if(vivo)say('💸 '+nomes+' faliu! 🏆 '+vivo.n+' levou a mesa inteira!');
+        }else{
+          say('💸 '+nomes+' ficou sem propriedade e sem dinheiro: faliu automaticamente!');
+        }
+        try{if(window.__humano)window.__humano.narrar('falencia')}catch(e){}
+      }
+      if(sellModal.classList.contains('open'))pintarVender();
+    }catch(e){}
+  };
+}
+pintarTimer();
+window.__mbPrep={config:function(){return config},mostrarPrep:mostrarPrep,
+  checarFalencia:checarFalencia,patrimonio:patrimonio,abrirVender:abrirVender,
+  timerRestante:function(){return timerRestante},
+  setTimerRestante:function(s){timerRestante=s;pintarTimer()},
+  acabarTempo:acabarTempo};
+})();
+</script>
+
 </body></html>
