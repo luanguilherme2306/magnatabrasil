@@ -3522,7 +3522,7 @@ var play=$('play');
 var amigosBtn=t0.querySelector('[data-t="t5"]');
 var onlineBtn=t0.querySelector('[data-t="t3"]');
 var configBtn=t0.querySelector('[data-t="t1"]');
-if(play){play.textContent='Jogar';t0.appendChild(play)}
+if(play){if(play.textContent.trim()!=='Jogar')play.textContent='Jogar';t0.appendChild(play)}
 if(amigosBtn){amigosBtn.textContent='Amigos';t0.appendChild(amigosBtn)}
 if(onlineBtn){onlineBtn.textContent='Partida online';t0.appendChild(onlineBtn)}
 if(configBtn){configBtn.textContent='Configuração';t0.appendChild(configBtn)}
@@ -4765,7 +4765,7 @@ window.MB_VERSAO='1.0';
 var t1=document.getElementById('t1');
 var el=document.createElement('div');
 el.id='mbVersao';
-el.textContent='Magnata Brasil • versão '+window.MB_VERSAO;
+el.textContent='Magnata Brasil • versão '+window.MB_VERSAO+' BETA';
 document.body.appendChild(el);
 function pintar(){el.classList.toggle('show',!!(t1&&!t1.hidden))}
 pintar();
@@ -5035,6 +5035,43 @@ var box=document.getElementById('humNarrTxt');if(!box)return;
 setInterval(function(){var m=document.getElementById('menu');
  if(m&&!m.hidden)return; if(document.hidden)return;
  if(Math.random()<.35)box.textContent=extras[Math.random()*extras.length|0];},45000);
+})();
+</script>
+<style id="beta-css">
+/* selo BETA: etiqueta de papel torta colada do lado do titulo */
+.mbBeta{display:inline-block;vertical-align:middle;margin-left:10px;padding:3px 10px 4px;
+  font:900 13px system-ui,sans-serif;letter-spacing:2px;color:#5f0817;
+  background:linear-gradient(180deg,#ffe9a8,#f4c430);border:2px dashed #7c4203;border-radius:6px;
+  box-shadow:2px 3px 0 rgba(36,53,31,.45);transform:rotate(-6deg);text-decoration:none}
+@media(max-width:699px){.mbBeta{font-size:11px;padding:2px 7px 3px;margin-left:7px}}
+#menu .tela .a.mbBetaDiscreto{min-height:40px;font-size:13.5px;padding:9px 12px;opacity:.92}
+</style>
+<script id="beta-js">
+/* Versao BETA: so o selo no menu; nenhuma regra muda. */
+(function(){"use strict";
+var t0=document.getElementById('t0');if(!t0)return;
+var h=t0.querySelector('h2');if(!h||h.querySelector('.mbBeta'))return;
+var selo=document.createElement('span');selo.className='mbBeta';selo.textContent='BETA';
+selo.setAttribute('aria-label','versão beta');
+h.appendChild(selo);
+/* Beta: menu inicial so com Jogar e Partida online.
+   Amigos e Configuracao saem do menu e moram discretos dentro da
+   tela Partida online (convite na sala continua igual). */
+var play=document.getElementById('play');
+var online=t0.querySelector('[data-t="t3"]');
+var t3=document.getElementById('t3');
+if(play){if(play.textContent.trim()!=='Jogar')play.textContent='Jogar';t0.appendChild(play)}
+if(online){if(online.textContent.trim()!=='Partida online')online.textContent='Partida online';t0.appendChild(online)}
+if(t3){
+  var voltar3=t3.querySelector('[data-t="t0"]');
+  t0.querySelectorAll('button.a').forEach(function(b){
+    if(b===play||b===online)return;
+    if(/^(Amigos|Configuração)$/.test(b.textContent.trim())){
+      b.classList.add('mbBetaDiscreto');
+      if(voltar3)t3.insertBefore(b,voltar3);else t3.appendChild(b);
+    }
+  });
+}
 })();
 </script>
 </body></html>
