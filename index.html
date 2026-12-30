@@ -3838,7 +3838,7 @@ if(!menu||!t0)return;
 var SB_URL='https://naucrpyqhqqgmatumxdy.supabase.co';
 var SB_KEY='sb_publishable_NRwu3HepqWwCIaEPqKKY9Q_mf-U7Mzo'; /* chave PÚBLICA (publishable) */
 var ALF='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* sem I,L,O,0,1 */
-var COD_KEY='magnata-amigo-codigo',LIST_KEY='magnata-amigos',PED_KEY='magnata-pedidos-amizade',INV_KEY='magnata-convites-caixa',NOME_KEY='magnata-online-nome';
+var COD_KEY='magnata-amigo-codigo',LIST_KEY='magnata-amigos',PED_KEY='magnata-pedidos-amizade',INV_KEY='magnata-convites-caixa',REC_KEY='magnata-pedidos-recusados',NOME_KEY='magnata-online-nome';
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function limpo(t,max){return String(t==null?'':t).replace(/[<>&"'\\]/g,'').replace(/\s+/g,' ').trim().slice(0,max||30)}
@@ -3864,7 +3864,7 @@ function amigos(){
       .map(function(a){return{code:normAmigo(a.code),nick:limpo(a.nick,20)||normAmigo(a.code),
         /* migração: amigo salvo na versão antiga (sem estado) vira confirmado,
            pra não quebrar quem já tinha adicionado; dá pra reenviar o pedido */
-        status:a.status==='pendente'?'pendente':'confirmado'}})
+        status:a.status==='pendente'?'pendente':'confirmado',entregue:!!a.entregue}})
       .slice(0,50);
   }catch(e){return []}
 }
@@ -3879,6 +3879,15 @@ function pedidosRecebidos(){
   }catch(e){return []}
 }
 function salvarPedidos(lista){lsSet(PED_KEY,JSON.stringify(lista.slice(0,50)))}
+function recusados(){
+  try{
+    var v=JSON.parse(lsGet(REC_KEY)||'[]');
+    if(!Array.isArray(v))return [];
+    return v.filter(function(a){return a&&normAmigo(a.code)})
+      .map(function(a){return{code:normAmigo(a.code),ts:+a.ts||0}}).slice(0,50);
+  }catch(e){return []}
+}
+function salvarRecusados(lista){lsSet(REC_KEY,JSON.stringify(lista.slice(0,50)))}
 function convitesCaixa(){
   try{
     var v=JSON.parse(lsGet(INV_KEY)||'[]');
@@ -3938,9 +3947,9 @@ t6.innerHTML='<h2>Amigos</h2>'
   +'<button class="a" id="amAdicionar" type="button">Adicionar amigo</button>'
   +'<div id="amPedidos"></div>'
   +'<b>Teus amigos</b><div id="amLista"></div>'
-  +'<p class="am-dica">O pedido e o convite chegam na hora se teu amigo estiver com o app aberto. '
-  +'Se ele estiver offline, o pedido fica aguardando: pede pra ele abrir o app e toca em Reenviar pedido. '
-  +'Pra sala, o link no WhatsApp também funciona 😉</p>'
+  +'<p class="am-dica">O pedido chega na caixinha de correio dele se ele estiver com o app aberto. '
+  +'Se ele estiver offline, não se preocupa: o pedido fica aguardando e o jogo reenvia sozinho '
+  +'até chegar — é só ele abrir o app. Pra sala, o link no WhatsApp também funciona 😉</p>'
   +'<button class="a" id="amVoltar" type="button">← Voltar</button>';
 menu.appendChild(t6);
 $('amMeuCodigo').textContent=meuCodigo;
@@ -4023,7 +4032,7 @@ function pintarCaixa(){
     d.appendChild(txt);d.appendChild(cod);d.appendChild(row);box.appendChild(d);
   });
 }
-function abrirCaixa(){pintarCaixa();correio.classList.add('show')}
+function abrirCaixa(){ouvirConvites();sincronizarCorreio();pintarCaixa();correio.classList.add('show')}
 function fecharCaixa(){correio.classList.remove('show')}
 correioBtn.onclick=abrirCaixa;
 $('amCorreioFechar').onclick=fecharCaixa;
@@ -4075,7 +4084,9 @@ function pintarAmigos(){
     var cod=document.createElement('small');cod.textContent=a.code;
     var estado=document.createElement('span');
     estado.className='am-estado '+(a.status==='pendente'?'espera':'ok');
-    estado.textContent=a.status==='pendente'?'⏳ aguardando aceitar':'✅ amigo confirmado';
+    estado.textContent=a.status!=='pendente'?'✅ amigo confirmado'
+      :(a.entregue?'📬 chegou na caixinha dele, aguardando aceitar'
+        :'⏳ aguardando — reenvia sozinho até chegar');
     info.appendChild(nome);info.appendChild(cod);info.appendChild(estado);
     d.appendChild(info);
     if(a.status==='pendente'){
@@ -4158,7 +4169,7 @@ var amigosBtn=t0.querySelector('[data-t="t5"]');
 if(amigosBtn){
   amigosBtn.textContent='Amigos';
   amigosBtn.removeAttribute('data-t');
-  amigosBtn.onclick=function(){pintarAmigos();mostrarTela('t6')};
+  amigosBtn.onclick=function(){ouvirConvites();sincronizarCorreio();pintarAmigos();mostrarTela('t6')};
 }
 $('amVoltar').onclick=function(){if(window.tela)window.tela('t0');else mostrarTela('t0')};
 
@@ -4226,7 +4237,7 @@ $('amLinkSala').onclick=function(){
 };
 
 /* ---------- Supabase Realtime: canal do amigo ---------- */
-var sb=null,meuCanal=null,ouvindo=false,retryTimer=null;
+var sb=null,meuCanal=null,ouvindo=false,inscrito=false,retryTimer=null,watchTimer=null;
 function clienteSb(){
   if(sb)return sb;
   if(window.supabase&&window.supabase.createClient){
@@ -4235,34 +4246,42 @@ function clienteSb(){
   return sb;
 }
 function canalDe(codigo){return 'magnata-amigo-'+codigo.toLowerCase()}
-function ouvirConvites(){
-  if(ouvindo)return;
+function agendarReouvir(ms){
+  clearTimeout(retryTimer);
+  retryTimer=setTimeout(function(){ouvirConvites(true)},ms||5000);
+}
+/* Inscrição no MEU canal ao abrir: sem ela o broadcast do pedido se perde.
+   Se a inscrição travar/cair, remove o canal velho e tenta de novo sozinho. */
+function ouvirConvites(forcar){
+  if(ouvindo&&!forcar)return;
   var client=clienteSb();
-  if(!client)return; /* biblioteca ainda carregando: tenta de novo já já */
-  ouvindo=true;
+  if(!client)return; /* biblioteca ainda carregando: esperarLib tenta de novo */
+  if(meuCanal){try{client.removeChannel(meuCanal)}catch(e){}meuCanal=null}
+  ouvindo=true;inscrito=false;
   try{
-    meuCanal=client.channel(canalDe(meuCodigo),{config:{broadcast:{self:false}}});
-    meuCanal.on('broadcast',{event:'convite'},function(msg){
-      receberConvite(msg&&msg.payload);
-    });
-    meuCanal.on('broadcast',{event:'pedido-amizade'},function(msg){
-      receberPedido(msg&&msg.payload);
-    });
-    meuCanal.on('broadcast',{event:'amizade-aceita'},function(msg){
-      receberAceita(msg&&msg.payload);
-    });
-    meuCanal.on('broadcast',{event:'amizade-recusada'},function(msg){
-      receberRecusada(msg&&msg.payload);
-    });
-    meuCanal.subscribe(function(st){
-      if(st==='SUBSCRIBED'){clearTimeout(retryTimer);return}
+    var ch=client.channel(canalDe(meuCodigo),{config:{broadcast:{self:false}}});
+    meuCanal=ch;
+    ch.on('broadcast',{event:'convite'},function(msg){receberConvite(msg&&msg.payload)});
+    ch.on('broadcast',{event:'pedido-amizade'},function(msg){receberPedido(msg&&msg.payload)});
+    ch.on('broadcast',{event:'pedido-recebido'},function(msg){receberPedidoRecebido(msg&&msg.payload)});
+    ch.on('broadcast',{event:'amizade-aceita'},function(msg){receberAceita(msg&&msg.payload)});
+    ch.on('broadcast',{event:'amizade-recusada'},function(msg){receberRecusada(msg&&msg.payload)});
+    ch.subscribe(function(st){
+      if(meuCanal!==ch)return; /* canal velho removido: ignora o CLOSED dele */
+      if(st==='SUBSCRIBED'){
+        inscrito=true;clearTimeout(retryTimer);clearTimeout(watchTimer);
+        sincronizarCorreio(); /* reenvia pendentes e confirma os recebidos */
+        return;
+      }
       if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){
-        ouvindo=false;
-        clearTimeout(retryTimer);
-        retryTimer=setTimeout(ouvirConvites,5000); /* reconexão simples */
+        ouvindo=false;inscrito=false;agendarReouvir(5000);
       }
     });
-  }catch(e){ouvindo=false;clearTimeout(retryTimer);retryTimer=setTimeout(ouvirConvites,5000)}
+    clearTimeout(watchTimer);
+    watchTimer=setTimeout(function(){
+      if(meuCanal===ch&&!inscrito){ouvindo=false;ouvirConvites(true)}
+    },9000);
+  }catch(e){ouvindo=false;inscrito=false;agendarReouvir(5000)}
 }
 var tentativas=0;
 (function esperarLib(){
@@ -4270,15 +4289,30 @@ var tentativas=0;
   if(tentativas++<40)setTimeout(esperarLib,500);
 })();
 document.addEventListener('visibilitychange',function(){
-  if(!document.hidden)ouvirConvites();
+  if(!document.hidden){ouvirConvites();sincronizarCorreio()}
 });
+window.addEventListener('online',function(){ouvirConvites(true);sincronizarCorreio()});
 
+var filasEnvio={};
 function enviarBroadcast(codigo,evento,payload){
+  /* um envio por vez pro mesmo código: dois canais com o mesmo tópico
+     ao mesmo tempo se atrapalham no Realtime */
+  var anterior=filasEnvio[codigo]||Promise.resolve(true);
+  var p=anterior.then(function(){return enviarBroadcastUma(codigo,evento,payload)})
+    .then(function(ok){
+      if(ok)return true;
+      return new Promise(function(r){setTimeout(r,800)})
+        .then(function(){return enviarBroadcastUma(codigo,evento,payload)});
+    });
+  filasEnvio[codigo]=p.catch(function(){return false});
+  return p;
+}
+function enviarBroadcastUma(codigo,evento,payload){
   var client=clienteSb();
   if(!client)return Promise.resolve(false);
   return new Promise(function(resolve){
     var feito=false,ch;
-    try{ch=client.channel(canalDe(codigo),{config:{broadcast:{self:false}}})}
+    try{ch=client.channel(canalDe(codigo),{config:{broadcast:{self:false,ack:true}}})}
     catch(e){resolve(false);return}
     var timer=setTimeout(function(){terminar(false)},8000);
     function terminar(ok){
@@ -4288,25 +4322,73 @@ function enviarBroadcast(codigo,evento,payload){
     }
     ch.subscribe(function(st){
       if(st==='SUBSCRIBED'){
-        try{
-          var p=ch.send({type:'broadcast',event:evento,payload:payload});
-          if(p&&p.then)p.then(function(){terminar(true)},function(){terminar(false)});
-          else setTimeout(function(){terminar(true)},400);
-        }catch(e){terminar(false)}
+        setTimeout(function(){ /* respiro pra rota do canal assentar */
+          try{
+            var p=ch.send({type:'broadcast',event:evento,payload:payload});
+            if(p&&p.then)p.then(function(r){terminar(r!=='error'&&r!=='timed out')},
+              function(){terminar(false)});
+            else setTimeout(function(){terminar(true)},400);
+          }catch(e){terminar(false)}
+        },250);
       }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')terminar(false);
     });
   });
 }
-function enviarPedido(amigo,btn){
-  var payload={tipo:'pedido-amizade',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()};
+var ultimosEnvios={};
+function enviarPedido(amigo,btn,silencioso){
+  var agora=Date.now();
+  if(silencioso&&ultimosEnvios[amigo.code]&&agora-ultimosEnvios[amigo.code]<8000)
+    return Promise.resolve(true); /* já reenviou agora há pouco */
+  ultimosEnvios[amigo.code]=agora;
+  var payload={tipo:'pedido-amizade',deCodigo:meuCodigo,deNome:meuNome(),ts:agora};
   if(btn){btn.disabled=true;btn.textContent='Enviando...'}
   return enviarBroadcast(amigo.code,'pedido-amizade',payload).then(function(ok){
     if(btn){btn.disabled=false;btn.textContent='Reenviar pedido'}
-    aviso(ok
-      ?'👋 Pedido reenviado pro '+amigo.nick+'! Se ele estiver com o app aberto, já aparece na tela dele.'
-      :'Não consegui mandar agora 😅 Confere a internet e tenta de novo — o pedido continua aguardando.');
+    if(silencioso)return ok;
+    if(!ok){
+      aviso('Não consegui mandar agora 😅 Confere a internet — o pedido fica aguardando e reenvia sozinho.');
+      return ok;
+    }
+    aviso('👋 Pedido mandado pro '+amigo.nick+'!');
+    /* sem confirmação de entrega em 7s = amigo provavelmente offline */
+    setTimeout(function(){
+      var atual=amigos().filter(function(a){return a.code===amigo.code})[0];
+      if(atual&&atual.status==='pendente'&&!atual.entregue)
+        aviso('📭 O '+amigo.nick+' deve estar com o app fechado. O pedido fica aguardando e '
+          +'reenvia sozinho até chegar na caixinha dele — pede pra ele abrir o Magnata 😉');
+    },7000);
     return ok;
   });
+}
+/* O broadcast é passageiro: se o amigo estava com o app fechado, o pedido
+   se perdeu. Por isso quem pediu reenvia sozinho (ao abrir, ao voltar pro
+   app, ao abrir Amigos/caixinha e a cada 20s) até o outro lado confirmar
+   que chegou na caixinha dele ('pedido-recebido'). */
+function sincronizarCorreio(){
+  pedidosRecebidos().forEach(function(p){confirmarRecebimento(p.code)});
+  amigos().forEach(function(a){
+    if(a.status==='pendente'&&!a.entregue)enviarPedido(a,null,true);
+  });
+  pintarCaixa();
+}
+setInterval(function(){
+  var temPendente=amigos().some(function(a){return a.status==='pendente'&&!a.entregue});
+  if(temPendente||pedidosRecebidos().length)sincronizarCorreio();
+},20000);
+function confirmarRecebimento(deCodigo){
+  enviarBroadcast(deCodigo,'pedido-recebido',
+    {tipo:'pedido-recebido',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
+}
+function receberPedidoRecebido(payload){
+  if(!payload||typeof payload!=='object'||payload.tipo!=='pedido-recebido')return false;
+  var deCodigo=normAmigo(payload.deCodigo);
+  if(!deCodigo||deCodigo===meuCodigo)return false;
+  var lista=amigos();
+  var conhecido=lista.filter(function(a){return a.code===deCodigo})[0];
+  if(!conhecido||conhecido.status!=='pendente'||conhecido.entregue)return false;
+  conhecido.entregue=true;salvarAmigos(lista);pintarAmigos();pintarConvites();
+  aviso('📬 Chegou na caixinha do '+conhecido.nick+'! Agora é ele aceitar.');
+  return true;
 }
 function enviarConvite(amigo,btn){
   if(!salaAtual){aviso('Cria a sala primeiro, depois chama a galera 😉');return Promise.resolve(false)}
@@ -4405,10 +4487,10 @@ function confirmarAmigo(code,nick){
   var lista=amigos();
   var existente=lista.filter(function(a){return a.code===code})[0];
   if(existente){
-    existente.status='confirmado';
+    existente.status='confirmado';existente.entregue=true;
     if(nick&&(!existente.nick||existente.nick===code))existente.nick=nick;
   }else{
-    lista.push({code:code,nick:nick||code,status:'confirmado'});
+    lista.push({code:code,nick:nick||code,status:'confirmado',entregue:true});
   }
   salvarAmigos(lista);
   salvarPedidos(pedidosRecebidos().filter(function(p){return p.code!==code}));
@@ -4421,19 +4503,33 @@ function receberPedido(payload){
   var de=limpo(payload.deNome,20)||'Um amigo';
   var ts=+payload.ts||0,agora=Date.now();
   if(ts&&agora-ts>600000)return false; /* pedido velho (mais de 10 min): expirou */
+  var recusado=recusados().filter(function(r){return r.code===deCodigo})[0];
+  if(recusado&&agora-recusado.ts<3600000){
+    /* recusado há pouco: responde a recusa de novo sem reabrir a cartinha */
+    enviarBroadcast(deCodigo,'amizade-recusada',
+      {tipo:'amizade-recusada',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
+    return true;
+  }
   var conhecido=amigos().filter(function(a){return a.code===deCodigo})[0];
   if(conhecido&&conhecido.status!=='pendente'){
     /* já são amigos: confirma de volta pro outro lado ficar sincronizado */
+    confirmarRecebimento(deCodigo);
     enviarBroadcast(deCodigo,'amizade-aceita',
       {tipo:'amizade-aceita',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
     return true;
   }
   if(conhecido&&conhecido.status==='pendente'){
     /* os dois se adicionaram: aceite mútuo automático */
+    confirmarRecebimento(deCodigo);
     confirmarAmigo(deCodigo,conhecido.nick);
     enviarBroadcast(deCodigo,'amizade-aceita',
       {tipo:'amizade-aceita',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
     aviso('🎉 Você e '+conhecido.nick+' se adicionaram! Agora são amigos dos dois lados.');
+    return true;
+  }
+  if(pedidosRecebidos().some(function(p){return p.code===deCodigo})){
+    /* reenvio automático de um pedido que já tá na caixinha: só confirma */
+    confirmarRecebimento(deCodigo);pintarCaixa();
     return true;
   }
   var chave='pedido:'+deCodigo;
@@ -4442,6 +4538,7 @@ function receberPedido(payload){
   var pedidos=pedidosRecebidos().filter(function(p){return p.code!==deCodigo});
   pedidos.push({code:deCodigo,nick:de,ts:agora});
   salvarPedidos(pedidos);pintarPedidos();somCartinha();
+  confirmarRecebimento(deCodigo); /* avisa quem pediu que chegou na caixinha */
   aviso('📬 Chegou pedido de amizade do '+de+'! Tá guardado na caixinha de correio.');
   if(convitePendente&&convitePendente.kind==='pedido'&&convitePendente.deCodigo===deCodigo)
     return true; /* cartão já aberto: não duplica */
@@ -4458,6 +4555,7 @@ function receberPedido(payload){
 function aceitarPedido(code,nick){
   code=normAmigo(code);
   if(!code||code===meuCodigo)return false;
+  salvarRecusados(recusados().filter(function(r){return r.code!==code}));
   confirmarAmigo(code,limpo(nick,20));
   enviarBroadcast(code,'amizade-aceita',
     {tipo:'amizade-aceita',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
@@ -4468,6 +4566,8 @@ function recusarPedido(code,nick){
   code=normAmigo(code);
   if(!code)return false;
   salvarPedidos(pedidosRecebidos().filter(function(p){return p.code!==code}));
+  var rec=recusados().filter(function(r){return r.code!==code});
+  rec.push({code:code,ts:Date.now()});salvarRecusados(rec);
   pintarPedidos();
   enviarBroadcast(code,'amizade-recusada',
     {tipo:'amizade-recusada',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
@@ -4516,6 +4616,7 @@ try{
 
 pintarAmigos();pintarConvites();sincronizarSala();
 pintarCaixa();
+setTimeout(sincronizarCorreio,3000); /* reenvia pendentes ao abrir o app */
 if(totalCartinhas())aviso('📬 Você tem cartinha esperando na caixinha de correio!');
 window.__MagnataAmigos={
   meuCodigo:function(){return meuCodigo},
@@ -4526,7 +4627,9 @@ window.__MagnataAmigos={
   receberAceita:receberAceita,receberRecusada:receberRecusada,
   pedidosRecebidos:pedidosRecebidos,convitesCaixa:convitesCaixa,
   abrirCaixa:abrirCaixa,fecharCaixa:fecharCaixa,pintarCaixa:pintarCaixa,
-  totalCartinhas:totalCartinhas,
+  totalCartinhas:totalCartinhas,sincronizarCorreio:sincronizarCorreio,
+  receberPedidoRecebido:receberPedidoRecebido,ouvirConvites:ouvirConvites,
+  inscrito:function(){return inscrito},
   entrarNaSala:entrarNaSala,mostrarTela:mostrarTela,
   salaAtual:function(){return salaAtual}
 };
