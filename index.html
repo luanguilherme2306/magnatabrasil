@@ -4501,4 +4501,189 @@ if(atualizar)atualizar.classList.add('metal-btn','metal-prata');
 window.__metalico={icones:Object.keys(icones)};
 })();
 </script>
+<style id="tabuleiro-3d-css">
+/* ===== Tabuleiro 3D bonito (CSS 3D leve, sem biblioteca nova) =====
+   Mesa vista em ângulo, casas com relevo, casinhas/hotel levantando,
+   peão com sombra e anel de luz, dado girando. Só transform/opacity
+   e sombras — nada de blur pesado, pra rodar liso no celular.
+   Desligado (body sem .mb3d) volta ao tabuleiro reto de antes. */
+
+/* --- mesa com profundidade --- */
+body.mb3d #wrap{position:relative;perspective:1150px;perspective-origin:50% 24%;
+  padding-bottom:36px;
+  background:
+    radial-gradient(120% 90% at 50% 0%,rgba(255,240,200,.20),transparent 55%),
+    radial-gradient(90% 60% at 50% 108%,rgba(0,0,0,.45),transparent 65%),
+    repeating-linear-gradient(93deg,#5a3418 0 46px,#6b3f22 46px 92px,#54300f 92px 138px);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -18px 34px rgba(0,0,0,.55),
+    inset 14px 0 28px rgba(0,0,0,.28),inset -14px 0 28px rgba(0,0,0,.28),var(--shadow)}
+/* brilho varrendo a mesa de leve */
+body.mb3d #wrap:not(:has(#board.big))::after{content:"";position:absolute;inset:0;z-index:3;
+  pointer-events:none;border-radius:inherit;opacity:.5;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,246,210,.13) 47%,rgba(255,255,255,.20) 50%,rgba(255,246,210,.13) 53%,transparent 68%);
+  background-size:260% 100%;background-position:120% 0;
+  animation:mbBrilho 9s ease-in-out infinite}
+@keyframes mbBrilho{0%,55%{background-position:120% 0}85%,100%{background-position:-120% 0}}
+
+/* --- tabuleiro inclinado, com borda grossa e sombra na mesa --- */
+body.mb3d #board{transform:rotateX(20deg) scale(1.01);transform-origin:50% 88%;
+  border:7px solid #4a2c14;border-radius:16px;gap:2px;background:#2a1a0c;
+  font-size:clamp(5.5px,1.24cqw,11px);
+  box-shadow:
+    0 3px 0 #5d3a1e,0 7px 0 #4a2c14,0 12px 0 #38200d,0 17px 0 #241505,
+    0 34px 44px rgba(0,0,0,.62),0 60px 70px rgba(0,0,0,.38),
+    inset 0 2px 0 rgba(255,235,190,.5),inset 0 0 0 2px rgba(244,196,48,.55);
+  transition:transform .55s ease}
+body.mb3d #wrap:hover #board{transform:rotateX(20deg) scale(1.01)}
+body.mb3d #board.big{transform:none}
+
+/* --- casas com relevo e faixa de cor metálica --- */
+body.mb3d #board .c{
+  background-color:#f6ecd2;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,0) 42%,rgba(122,84,20,.16) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -4px 5px rgba(90,60,10,.30),
+    inset 1px 0 0 rgba(255,255,255,.55),inset -1px 0 0 rgba(90,60,10,.22)}
+body.mb3d #board .c b{font-weight:700;color:#1d2b2e;
+  text-shadow:0 1px 0 rgba(255,255,255,.85)}
+body.mb3d #board .c i{
+  box-shadow:inset 0 12px 10px -7px rgba(255,255,255,.75),
+    inset 0 -12px 10px -7px rgba(0,0,0,.45),
+    inset 0 1px 0 rgba(255,255,255,.9),0 3px 4px rgba(0,0,0,.38)}
+body.mb3d #board .c:hover,body.mb3d #board .c:focus-visible{
+  transform:scale(1.07) translateY(-2px);z-index:6;
+  box-shadow:0 14px 22px rgba(0,0,0,.5),inset 0 1px 0 #fff,
+    inset 0 -4px 5px rgba(90,60,10,.3)}
+body.mb3d #board .c.max-atual{box-shadow:inset 0 0 0 3px #f4c430,
+  inset 0 0 18px rgba(244,196,48,.55),0 6px 14px rgba(0,0,0,.4)}
+body.mb3d #board .c.mb-step,body.mb3d #board .c.mb-final{
+  box-shadow:inset 0 0 0 3px #2fbf5f,inset 0 0 16px rgba(47,191,95,.5)}
+
+/* --- centro com relevo e tucano brilhando --- */
+body.mb3d #mid{
+  box-shadow:inset 0 0 0 3px rgba(184,134,11,.65),inset 0 14px 28px rgba(90,60,10,.35),
+    inset 0 -10px 22px rgba(255,255,255,.45)}
+body.mb3d #mid .art{transform:scale(1.06);
+  filter:drop-shadow(0 14px 16px rgba(90,60,10,.45)) saturate(1.15)}
+
+/* --- casinhas e hotel levantando, com sombra no chão --- */
+body.mb3d .hs::before{content:"";position:absolute;left:8%;right:8%;bottom:-4%;height:26%;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(40,24,4,.5),transparent)}
+body.mb3d .hs svg{position:relative;transform-origin:50% 100%;
+  filter:drop-shadow(2px 4px 2px rgba(0,0,0,.55)) saturate(1.3) contrast(1.1);
+  animation:mbCasaSobe .55s cubic-bezier(.2,1.7,.4,1) both}
+body.mb3d .hs .hotel{
+  filter:drop-shadow(3px 5px 3px rgba(0,0,0,.6)) sepia(.55) saturate(2.1)
+    hue-rotate(-10deg) brightness(1.18) contrast(1.08)}
+@keyframes mbCasaSobe{
+  0%{transform:translateY(12px) scale(.15)}
+  60%{transform:translateY(-3px) scale(1.14)}
+  100%{transform:translateY(0) scale(1)}}
+
+/* --- peões: sombra no chão e anel de luz no da vez --- */
+body.mb3d .p span{
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.85),inset 0 -3px 5px rgba(124,74,3,.6),
+    0 7px 7px rgba(0,0,0,.55)}
+body.mb3d .p span.atual{outline:2px solid #ffd94d;
+  box-shadow:0 0 0 3px rgba(244,196,48,.75),0 0 16px 4px rgba(244,196,48,.75),
+    inset 0 2px 3px rgba(255,255,255,.9),0 9px 10px rgba(0,0,0,.6)}
+
+/* --- dado metálico girando ao rolar --- */
+body.mb3d #dice{perspective:620px}
+body.mb3d #dice .d{transform:rotateX(18deg) rotateY(-14deg);
+  box-shadow:8px 13px 0 rgba(0,0,0,.16),0 20px 26px rgba(0,0,0,.42),
+    inset 3px 3px 5px #fff,inset -4px -4px 8px rgba(90,105,120,.65)}
+body.mb3d #dice.pop .d{animation:mbDadoGira .65s cubic-bezier(.2,1.4,.35,1)}
+body.mb3d #dice.pop .d:nth-child(2){animation-delay:.08s}
+@keyframes mbDadoGira{
+  0%{transform:translateY(-22px) rotateX(320deg) rotateY(140deg) rotateZ(50deg) scale(.75)}
+  55%{transform:translateY(4px) rotateX(6deg) rotateY(-6deg) scale(1.1)}
+  78%{transform:translateY(-5px) rotateX(22deg) rotateY(-16deg) scale(1.02)}
+  100%{transform:rotateX(18deg) rotateY(-14deg)}}
+
+/* --- botão de alternar 3D/2D --- */
+#mb3dBtn{border:2px solid #7c4a03!important;color:#3a2700!important;
+  background:linear-gradient(180deg,#fff3c4,#f4c430 48%,#c9920a 82%,#8a5a00)!important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.8),inset 0 -7px 12px rgba(124,74,3,.5),
+    0 4px 0 rgba(60,35,0,.85),0 10px 16px rgba(0,0,0,.35)!important;
+  text-shadow:0 1px 0 rgba(255,255,255,.6)}
+#mb3dBtn[aria-pressed="false"]{filter:grayscale(.55) brightness(1.05)}
+
+/* --- celular: inclina um pouquinho menos pra ler melhor --- */
+@media(max-width:699px){
+  body.mb3d #wrap{padding-bottom:28px;perspective:950px}
+  body.mb3d #board{transform:rotateX(18deg) scale(1.01);
+    font-size:clamp(5.5px,1.35cqw,11px)}
+  body.mb3d #wrap:hover #board{transform:rotateX(18deg) scale(1.01)}
+}
+@media(orientation:landscape) and (max-height:560px){
+  body.mb3d #board{transform:rotateX(16deg) scale(1.01)}
+  body.mb3d #wrap:hover #board{transform:rotateX(16deg) scale(1.01)}
+  body.mb3d #wrap{padding-bottom:24px}
+}
+/* tema claro: mesma profundidade, sombra um pouco mais suave */
+body.max-light.mb3d #board{
+  box-shadow:0 3px 0 #6b4423,0 7px 0 #54300f,0 12px 0 #40250c,0 17px 0 #2c1a08,
+    0 30px 40px rgba(60,35,5,.45),0 52px 60px rgba(60,35,5,.28),
+    inset 0 2px 0 rgba(255,235,190,.6),inset 0 0 0 2px rgba(184,134,11,.6)}
+@media(prefers-reduced-motion:reduce){
+  body.mb3d #board{transform:rotateX(10deg);transition:none}
+  body.mb3d #wrap:hover #board{transform:rotateX(10deg)}
+  body.mb3d #wrap::after{animation:none;display:none}
+  body.mb3d .hs svg,body.mb3d #dice.pop .d,body.mb3d #mid .art{animation:none}
+  body.mb3d #board .c{transition:none}
+}
+</style>
+<script id="tabuleiro-3d-js">
+/* Tabuleiro 3D bonito: ligado por padrão, botão perto do tabuleiro
+   (barra de ferramentas) e também em Configuração. A preferência fica
+   salva no aparelho. Só apresentação — regra, online e save intactos. */
+(function(){
+"use strict";
+var KEY='magnata-tabuleiro-3d';
+var ligado=true;
+try{ligado=localStorage.getItem(KEY)!=='0'}catch(e){}
+var botoes=[];
+function pintar(){
+  document.body.classList.toggle('mb3d',ligado);
+  botoes.forEach(function(b){
+    b.textContent='Tabuleiro 3D: '+(ligado?'ligado':'desligado');
+    b.setAttribute('aria-pressed',ligado?'true':'false');
+    b.title=ligado?'Desligar o tabuleiro 3D e ver reto':'Ligar o tabuleiro 3D bonito';
+  });
+}
+function aplicar(valor,salvar){
+  ligado=!!valor;
+  if(salvar){try{localStorage.setItem(KEY,ligado?'1':'0')}catch(e){}}
+  pintar();
+}
+function alternar(){aplicar(!ligado,true)}
+function novoBotao(id,classe){
+  var b=document.createElement('button');
+  b.className=classe;b.type='button';b.id=id;
+  b.onclick=alternar;
+  botoes.push(b);
+  return b;
+}
+/* botão perto do tabuleiro, na barra de ferramentas da partida */
+var toolbar=document.getElementById('toolbar');
+if(toolbar&&!document.getElementById('mb3dBtn')){
+  var btn=novoBotao('mb3dBtn','a');
+  var zoom=document.getElementById('zoom');
+  if(zoom&&zoom.parentNode===toolbar)zoom.after(btn);
+  else toolbar.appendChild(btn);
+}
+/* mesmo botão dentro de Configuração, antes do Voltar */
+var t1=document.getElementById('t1');
+if(t1&&!document.getElementById('aj3d')){
+  var cfg=novoBotao('aj3d','a aj-proxy');
+  var voltar=t1.querySelector('[data-t="t0"]');
+  if(voltar)t1.insertBefore(cfg,voltar);else t1.appendChild(cfg);
+}
+pintar();
+window.__mb3d={alternar:alternar,
+  set:function(v){aplicar(v,true)},
+  isOn:function(){return ligado}};
+})();
+</script>
 </body></html>
