@@ -415,7 +415,41 @@ select:focus,input:focus{outline:3px solid rgba(244,196,48,.65);outline-offset:1
   #board{transform:none}
 }
 </style>
-</head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<style id="mb-boot-css">
+/* sem flash do layout antigo: capa opaca desde o primeiro paint */
+html{background:#083f2c}
+#mbBoot{position:fixed;inset:0;z-index:9999;background:radial-gradient(900px 560px at 50% -10%,#146b47,#083f2c 60%,#052e20);color:#fff7df;display:flex;align-items:center;justify-content:center;padding:18px;font:15px system-ui,sans-serif}
+#mbBoot .mb-card{width:min(380px,100%);background:#fff8e6;color:#24351f;border-radius:18px;padding:22px 20px;box-shadow:0 24px 50px rgba(0,0,0,.45);transform:rotate(-.4deg)}
+#mbBoot h2{margin:0 0 4px;font:900 30px Georgia,serif;color:#0b5c3f;text-align:center}
+#mbBoot .mb-sub{text-align:center;margin:0 0 14px;color:#5b6b52}
+#mbBoot label{display:block;font-weight:700;margin:10px 0 4px}
+#mbBoot input{width:100%;box-sizing:border-box;padding:12px;border:2px solid #b9c9ae;border-radius:10px;font:inherit;background:#fff}
+#mbBoot button{width:100%;margin-top:12px;padding:13px;border:0;border-radius:12px;font:800 16px system-ui;cursor:pointer;background:#c8102e;color:#fff;box-shadow:0 4px 0 #5f0817}
+#mbBoot button.mb-sec{background:#fff;color:#0b5c3f;border:2px solid #0b5c3f;box-shadow:none}
+#mbBoot button:disabled{opacity:.55}
+#mbBoot .mb-msg{min-height:22px;margin-top:10px;font-weight:700;text-align:center}
+#mbBoot .mb-msg.erro{color:#b00020}#mbBoot .mb-msg.ok{color:#0b5c3f}
+#mbBoot .mb-load{text-align:center;font-size:54px;animation:mbBootPula .55s ease-in-out infinite alternate}
+@keyframes mbBootPula{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-12px) rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){#mbBoot .mb-load{animation:none}}
+/* otimização: menos animações infinitas pesadas */
+body::before{animation:none!important}
+#mid .art,#acts button.a:first-child,#players>div.vez{animation:none!important}
+.panel,#hud{backdrop-filter:none!important}
+</style>
+</head><body><div id="mbBoot" role="dialog" aria-modal="true" aria-label="Entrar no Magnata Brasil"><div class="mb-card">
+<div id="mbBootLoad"><div class="mb-load" aria-hidden="true">🎲</div><h2>Magnata Brasil</h2><p class="mb-sub">Preparando a mesa…</p></div>
+<form id="mbLogin" hidden>
+<h2>Magnata Brasil</h2><p class="mb-sub">Entra na tua conta pra jogar 🎲</p>
+<label for="mbUser">Nome de usuário</label><input id="mbUser" maxlength="20" autocomplete="username" placeholder="Ex.: Luan">
+<label for="mbEmail">E-mail</label><input id="mbEmail" type="email" autocomplete="email" placeholder="voce@email.com" required>
+<label for="mbPass">Senha</label><input id="mbPass" type="password" autocomplete="current-password" placeholder="Sua senha" required>
+<button type="submit" id="mbEntrar">Entrar</button>
+<button type="button" id="mbCriar" class="mb-sec">Criar conta</button>
+<button type="button" id="mbVisitante" class="mb-sec">Jogar como visitante</button>
+<div class="mb-msg" id="mbMsg" aria-live="polite"></div>
+</form></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-r" viewBox="0 0 40 40"><rect x="8" y="4" width="24" height="28" rx="9" fill="#1d5f8a"/><rect x="12" y="10" width="16" height="9" rx="3" fill="#cdeeff"/><circle cx="14" cy="26" r="2.5" fill="#ffd23f"/><circle cx="26" cy="26" r="2.5" fill="#ffd23f"/><path d="M14 32L8 39M26 32l6 7M11 36h18" stroke="#333" stroke-width="2.5"/></symbol>
 <symbol id="i-cofre" viewBox="0 0 40 40"><path d="M11 30v7h5v-5h9v5h5v-8q6-4 6-9h-4q-2-7-12-8l-6-5v7q-5 3-6 7H4v6h4q1 2 3 3" fill="#e9879b" stroke="#7a2f45" stroke-width="1.5"/><circle cx="27" cy="20" r="1.8"/><circle cx="21" cy="7" r="5" fill="#f4c430" stroke="#8a6400"/></symbol>
 <symbol id="i-sorte" viewBox="0 0 40 40"><g fill="#238b4e"><circle cx="14" cy="12" r="8"/><circle cx="26" cy="12" r="8"/><circle cx="14" cy="24" r="8"/><circle cx="26" cy="24" r="8"/></g><path d="M20 18q0 14 8 21" fill="none" stroke="#145c32" stroke-width="3"/></symbol>
@@ -5970,4 +6004,159 @@ window.__mbPrep={config:function(){return config},mostrarPrep:mostrarPrep,
 })();
 </script>
 
+
+<style id="mb-login-css">#mbContaInfo{font-weight:700;text-align:center}#mbSair{background:#fffdf4;color:#24351f}</style>
+<script id="mb-login-js">
+/* Login simples (pedido do Henrique, autorizado pelo Luan) + fim do
+   flash do layout antigo + otimizações leves.
+   Conta de verdade via Supabase Auth (chave publishable). Senha nunca
+   é guardada por nós: quem cuida da sessão é o Supabase. */
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var boot=$('mbBoot'),form=$('mbLogin'),load=$('mbBootLoad'),msg=$('mbMsg');
+if(!boot||!form)return;
+var SB_URL='https://naucrpyqhqqgmatumxdy.supabase.co';
+var SB_KEY='sb_publishable_NRwu3HepqWwCIaEPqKKY9Q_mf-U7Mzo';
+var client=null,usuario=null,visitante=false;
+function dizer(t,erro){msg.textContent=t||'';msg.className='mb-msg '+(erro?'erro':'ok')}
+function storageSeguro(){
+  try{var k='__mb_teste';localStorage.setItem(k,'1');localStorage.removeItem(k);return localStorage}catch(e){}
+  return window.__mbStorage||undefined;
+}
+function carregarLib(){
+  if(window.supabase&&window.supabase.createClient)return Promise.resolve(true);
+  return new Promise(function(res){
+    var urls=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'],i=0;
+    (function tenta(){
+      if(i>=urls.length)return res(false);
+      var sc=document.createElement('script');sc.src=urls[i++];sc.async=true;
+      sc.onload=function(){res(!!(window.supabase&&window.supabase.createClient))};
+      sc.onerror=tenta;document.head.appendChild(sc);
+      setTimeout(function(){if(!(window.supabase&&window.supabase.createClient))tenta()},7000);
+    })();
+  });
+}
+function pegarClient(){
+  if(client)return Promise.resolve(client);
+  return carregarLib().then(function(ok){
+    if(!ok)return null;
+    try{
+      client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{
+        persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,
+        storage:storageSeguro(),storageKey:'magnata-auth'}});
+    }catch(e){client=null}
+    return client;
+  });
+}
+function nomeDoUsuario(u){
+  if(!u)return '';
+  var m=u.user_metadata||{};
+  var n=String(m.username||m.display_name||'').replace(/[<>&"'\\]/g,'').trim().slice(0,14);
+  if(!n&&u.email)n=u.email.split('@')[0].slice(0,14);
+  return n;
+}
+function aplicarNome(n){
+  if(!n)return;
+  ['solo','me','amMeuNome'].forEach(function(id){var el=$(id);if(el)el.value=n});
+  try{localStorage.setItem('magnata-online-nome',JSON.stringify({name:n}))}catch(e){}
+}
+function pintarConta(){
+  var t1=$('t1');if(!t1)return;
+  var info=$('mbContaInfo'),sair=$('mbSair');
+  if(!info){
+    info=document.createElement('p');info.id='mbContaInfo';
+    sair=document.createElement('button');sair.id='mbSair';sair.type='button';sair.className='a';
+    sair.textContent='Sair da conta';
+    sair.onclick=function(){
+      pegarClient().then(function(c){return c?c.auth.signOut():null}).then(function(){
+        usuario=null;visitante=false;pintarConta();mostrarLogin('Você saiu. Até já! 👋');
+      }).catch(function(){mostrarLogin('Você saiu. Até já! 👋')});
+    };
+    var voltar=t1.querySelector('[data-t="t0"]');
+    if(voltar){t1.insertBefore(info,voltar);t1.insertBefore(sair,voltar)}
+    else{t1.appendChild(info);t1.appendChild(sair)}
+  }
+  if(usuario){info.textContent='👤 Conta: '+nomeDoUsuario(usuario)+(usuario.email?' ('+usuario.email+')':'');sair.hidden=false}
+  else if(visitante){info.textContent='👤 Jogando como visitante';sair.hidden=true}
+  else{info.textContent='';sair.hidden=true}
+}
+function fecharBoot(){
+  /* só revela quando o menu já está montado: nada de layout antigo */
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    boot.style.transition='opacity .25s';boot.style.opacity='0';
+    setTimeout(function(){boot.remove()},280);
+  })});
+}
+function entrarNoJogo(u){
+  usuario=u||null;visitante=!u;
+  if(u)aplicarNome(nomeDoUsuario(u));
+  pintarConta();fecharBoot();
+}
+function mostrarLogin(aviso){
+  load.hidden=true;form.hidden=false;
+  if(aviso)dizer(aviso,false);
+  if(!boot.isConnected)document.body.appendChild(boot);
+  boot.style.opacity='1';
+}
+function erroPt(e){
+  var t=String((e&&e.message)||e||'').toLowerCase();
+  if(/invalid login|invalid credentials/.test(t))return 'E-mail ou senha errados. Confere e tenta de novo 🙏';
+  if(/already registered|already exists|user already/.test(t))return 'Esse e-mail já tem conta. Toca em Entrar 😉';
+  if(/password.*(short|least|6)/.test(t))return 'A senha precisa ter pelo menos 6 letras/números.';
+  if(/email.*(invalid|valid)/.test(t))return 'Esse e-mail não parece certo. Confere aí 📧';
+  if(/confirm/.test(t))return 'Confirma teu e-mail pelo link que chegou e depois entra 📬';
+  if(/fetch|network|failed/.test(t))return 'Sem internet agora. Dá pra jogar como visitante 🎲';
+  return 'Ops, não deu certo: '+((e&&e.message)||'tenta de novo');
+}
+function ocupado(b){['mbEntrar','mbCriar','mbVisitante'].forEach(function(id){var el=$(id);if(el)el.disabled=b})}
+function dados(){
+  return {nome:$('mbUser').value.trim().slice(0,20),
+          email:$('mbEmail').value.trim(),senha:$('mbPass').value};
+}
+form.addEventListener('submit',function(ev){
+  ev.preventDefault();
+  var d=dados();
+  if(!d.email||!d.senha)return dizer('Preenche e-mail e senha pra entrar.',true);
+  ocupado(true);dizer('Entrando…');
+  pegarClient().then(function(c){
+    if(!c)throw new Error('network');
+    return c.auth.signInWithPassword({email:d.email,password:d.senha});
+  }).then(function(r){
+    if(r.error)throw r.error;
+    dizer('Bem-vindo de volta! 🎉');entrarNoJogo(r.data.user);
+  }).catch(function(e){dizer(erroPt(e),true)}).then(function(){ocupado(false)});
+});
+$('mbCriar').onclick=function(){
+  var d=dados();
+  if(!d.nome)return dizer('Escolhe um nome de usuário pra criar a conta.',true);
+  if(!d.email||!d.senha)return dizer('Preenche nome, e-mail e senha pra criar a conta.',true);
+  if(d.senha.length<6)return dizer('A senha precisa ter pelo menos 6 letras/números.',true);
+  ocupado(true);dizer('Criando tua conta…');
+  pegarClient().then(function(c){
+    if(!c)throw new Error('network');
+    return c.auth.signUp({email:d.email,password:d.senha,
+      options:{data:{username:d.nome,display_name:d.nome}}});
+  }).then(function(r){
+    if(r.error)throw r.error;
+    if(r.data&&r.data.session&&r.data.user){dizer('Conta criada! 🎉');entrarNoJogo(r.data.user)}
+    else dizer('Conta criada! Confirma pelo link no teu e-mail e depois toca em Entrar 📬');
+  }).catch(function(e){dizer(erroPt(e),true)}).then(function(){ocupado(false)});
+};
+$('mbVisitante').onclick=function(){entrarNoJogo(null)};
+/* abertura: sessão salva entra direto; sem sessão, tela de login.
+   Se algo travar, visitante nunca fica preso atrás da capa. */
+var liberado=false;
+setTimeout(function(){if(!liberado&&form.hidden)mostrarLogin('')},6000);
+pegarClient().then(function(c){
+  if(!c){liberado=true;mostrarLogin('Sem conexão com a conta agora — dá pra jogar como visitante 🎲');return}
+  return c.auth.getSession().then(function(r){
+    liberado=true;
+    var u=r&&r.data&&r.data.session?r.data.session.user:null;
+    if(u)entrarNoJogo(u);else mostrarLogin('');
+  });
+}).catch(function(){liberado=true;mostrarLogin('')});
+window.__mbLogin={usuario:function(){return usuario},visitante:function(){return visitante}};
+})();
+</script>
 </body></html>
