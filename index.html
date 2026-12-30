@@ -17,11 +17,11 @@
 <meta name="twitter:title" content="Magnata Brasil">
 <meta name="twitter:description" content="Magnata Brasil é o jogo de tabuleiro online brasileiro: compre ruas, cobre aluguel, construa casinhas e jogue com amigos ou contra os rivais. Grátis, direto no celular.">
 <meta name="twitter:image" content="https://magnatabrasil.vercel.app/icon.svg">
-<link rel="manifest" href="manifest.webmanifest">
+<!-- BETA demo: sem manifest, nao e pra instalar -->
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="no">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Magnata">
 <meta name="claude:search" content="Jogo de tabuleiro de compra e venda de imóveis em português, com ruas do Rio e de São Paulo. De 2 a 4 jogadores, contra o computador ou no mesmo aparelho. Estilo banco imobiliário.">
@@ -5071,6 +5071,34 @@ if(t3){
       if(voltar3)t3.insertBefore(b,voltar3);else t3.appendChild(b);
     }
   });
+}
+})();
+</script>
+<style id="demo-css">
+/* BETA demo: nada de instalar no telefone */
+#pwaInstall,#pwaHelp{display:none!important}
+.mbDemo{display:inline-block;vertical-align:middle;margin-left:7px;padding:2px 8px 3px;
+  font:800 11px system-ui,sans-serif;letter-spacing:1.5px;color:#fff;
+  background:#7c3aed;border:2px dashed rgba(255,255,255,.75);border-radius:6px;
+  box-shadow:2px 3px 0 rgba(36,53,31,.45);transform:rotate(4deg)}
+@media(max-width:699px){.mbDemo{font-size:10px;padding:2px 6px 3px;margin-left:5px}}
+</style>
+<script id="demo-js">
+/* BETA e so demonstracao no navegador: sem instalar, sem prompt. */
+(function(){"use strict";
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();e.stopImmediatePropagation&&e.stopImmediatePropagation();return false;},true);
+function limpar(){
+  ['pwaInstall','pwaHelp'].forEach(function(id){var el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el);});
+}
+limpar();
+document.addEventListener('DOMContentLoaded',limpar);
+setTimeout(limpar,300);setTimeout(limpar,1200);
+var t0=document.getElementById('t0');
+var h=t0&&t0.querySelector('h2');
+if(h&&!h.querySelector('.mbDemo')){
+  var d=document.createElement('span');d.className='mbDemo';d.textContent='DEMO';
+  d.setAttribute('aria-label','demonstração, só no navegador');
+  h.appendChild(d);
 }
 })();
 </script>
