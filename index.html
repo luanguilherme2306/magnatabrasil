@@ -3736,6 +3736,20 @@ window.__mbUpdate={btn:btn,procurar:procurar};
 #amModal .a{width:100%;margin-top:8px;min-height:54px;font-size:17px;font-weight:800}
 #amEntrar{background:#177245;border-color:#0a3520;box-shadow:0 5px 0 #0a3520}
 #amAgoraNao{background:#fffdf4;color:#24351f;border-color:#24351f;box-shadow:0 5px 0 #24351f}
+.am-amigo .am-estado{display:block;font-size:12.5px;font-weight:800}
+.am-amigo .am-estado.ok{color:#177245}
+.am-amigo .am-estado.espera{color:#b45309}
+.am-amigo .am-reenviar{margin-left:auto;flex:none;min-height:42px;padding:8px 12px;border-radius:11px;cursor:pointer;
+  border:2px solid #7c4203;background:#d97706;color:#fff;font:800 13.5px system-ui,sans-serif;box-shadow:0 3px 0 #7c4203}
+.am-amigo .am-reenviar:disabled{opacity:.55}
+.am-amigo .am-x{margin-left:0}
+#amPedidos{display:grid;gap:7px;text-align:left}
+.am-pedido{background:#fff3c4;border:2px dashed #b45309;border-radius:13px;padding:10px 12px;
+  font-weight:800;color:#24351f;box-shadow:2px 2px 0 rgba(36,53,31,.3)}
+.am-pedido .am-row{margin-top:8px}
+.am-pedido .am-row .a{min-height:46px}
+#amConviteLista .am-aguardando{display:inline-flex;align-items:center;min-height:46px;padding:9px 15px;
+  border-radius:999px;border:2px dashed #b45309;background:#fff3c4;color:#92400e;font:800 14px system-ui,sans-serif}
 @media(prefers-reduced-motion:reduce){#amModal .am-cartao{animation:none;transform:none}}
 </style>
 <script id="amigos-js">
@@ -3753,7 +3767,7 @@ if(!menu||!t0)return;
 var SB_URL='https://naucrpyqhqqgmatumxdy.supabase.co';
 var SB_KEY='sb_publishable_NRwu3HepqWwCIaEPqKKY9Q_mf-U7Mzo'; /* chave PÚBLICA (publishable) */
 var ALF='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* sem I,L,O,0,1 */
-var COD_KEY='magnata-amigo-codigo',LIST_KEY='magnata-amigos',NOME_KEY='magnata-online-nome';
+var COD_KEY='magnata-amigo-codigo',LIST_KEY='magnata-amigos',PED_KEY='magnata-pedidos-amizade',NOME_KEY='magnata-online-nome';
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function limpo(t,max){return String(t==null?'':t).replace(/[<>&"'\\]/g,'').replace(/\s+/g,' ').trim().slice(0,max||30)}
@@ -3776,11 +3790,24 @@ function amigos(){
     var v=JSON.parse(lsGet(LIST_KEY)||'[]');
     if(!Array.isArray(v))return [];
     return v.filter(function(a){return a&&normAmigo(a.code)})
-      .map(function(a){return{code:normAmigo(a.code),nick:limpo(a.nick,20)||normAmigo(a.code)}})
+      .map(function(a){return{code:normAmigo(a.code),nick:limpo(a.nick,20)||normAmigo(a.code),
+        /* migração: amigo salvo na versão antiga (sem estado) vira confirmado,
+           pra não quebrar quem já tinha adicionado; dá pra reenviar o pedido */
+        status:a.status==='pendente'?'pendente':'confirmado'}})
       .slice(0,50);
   }catch(e){return []}
 }
 function salvarAmigos(lista){lsSet(LIST_KEY,JSON.stringify(lista.slice(0,50)))}
+function pedidosRecebidos(){
+  try{
+    var v=JSON.parse(lsGet(PED_KEY)||'[]');
+    if(!Array.isArray(v))return [];
+    return v.filter(function(a){return a&&normAmigo(a.code)})
+      .map(function(a){return{code:normAmigo(a.code),nick:limpo(a.nick,20)||'Um amigo',ts:+a.ts||0}})
+      .slice(0,50);
+  }catch(e){return []}
+}
+function salvarPedidos(lista){lsSet(PED_KEY,JSON.stringify(lista.slice(0,50)))}
 function meuNome(){
   var me=$('me');
   var n=me?limpo(me.value,14):'';
@@ -3817,23 +3844,58 @@ function compartilhar(texto,url){
 var t6=document.createElement('div');
 t6.className='tela';t6.id='t6';t6.hidden=true;
 t6.innerHTML='<h2>Amigos</h2>'
-  +'<p class="hum-sub">Adiciona teus amigos pelo código. Quando você criar uma sala online, '
-  +'chama eles com um toque e todo mundo joga junto, cada um no seu celular 🎲</p>'
+  +'<p class="hum-sub">Adiciona teus amigos pelo código: você manda o pedido, ele aceita no '
+  +'celular dele e aí vocês viram amigos dos dois lados. Depois é só chamar pra sala com um toque 🎲</p>'
   +'<div class="am-meu"><small>Seu código de amigo</small><div id="amMeuCodigo"></div>'
   +'<div class="am-row"><button class="a" id="amCopiar" type="button">Copiar código</button>'
   +'<button class="a" id="amCompartilhar" type="button">Mandar pros amigos</button></div></div>'
+  +'<label>Como te chamam? <input id="amMeuNome" maxlength="14" size="14" placeholder="Ex.: Luan"></label>'
   +'<label>Código do amigo <input id="amCodigo" maxlength="8" size="10" placeholder="MAG-7K2P" '
   +'autocapitalize="characters" autocomplete="off"></label>'
   +'<label>Apelido dele <input id="amApelido" maxlength="20" size="14" placeholder="Ex.: Henrique"></label>'
   +'<button class="a" id="amAdicionar" type="button">Adicionar amigo</button>'
+  +'<div id="amPedidos"></div>'
   +'<b>Teus amigos</b><div id="amLista"></div>'
-  +'<p class="am-dica">Pra receber o convite na hora, teu amigo precisa estar com o app aberto. '
-  +'Se ele estiver offline, manda o link da sala no WhatsApp que funciona igual 😉</p>'
+  +'<p class="am-dica">O pedido e o convite chegam na hora se teu amigo estiver com o app aberto. '
+  +'Se ele estiver offline, o pedido fica aguardando: pede pra ele abrir o app e toca em Reenviar pedido. '
+  +'Pra sala, o link no WhatsApp também funciona 😉</p>'
   +'<button class="a" id="amVoltar" type="button">← Voltar</button>';
 menu.appendChild(t6);
 $('amMeuCodigo').textContent=meuCodigo;
+(function(){
+  var campo=$('amMeuNome'),atual=meuNome();
+  if(atual&&atual!=='Um amigo')campo.value=atual;
+  campo.addEventListener('change',function(){
+    var n=limpo(campo.value,14);campo.value=n;
+    if(n){lsSet(NOME_KEY,JSON.stringify({name:n}));var me=$('me');if(me)me.value=n}
+  });
+})();
 
+function pintarPedidos(){
+  var lista=pedidosRecebidos(),box=$('amPedidos');
+  if(!box)return;
+  box.innerHTML='';
+  if(!lista.length)return;
+  var titulo=document.createElement('b');
+  titulo.textContent='👋 Pedidos de amizade pra você';
+  box.appendChild(titulo);
+  lista.forEach(function(p){
+    var d=document.createElement('div');d.className='am-pedido';
+    var txt=document.createElement('span');
+    txt.textContent=p.nick+' ('+p.code+') quer ser seu amigo no Magnata';
+    var row=document.createElement('div');row.className='am-row';
+    var sim=document.createElement('button');sim.type='button';sim.className='a';
+    sim.textContent='Aceitar';
+    sim.onclick=function(){aceitarPedido(p.code,p.nick)};
+    var nao=document.createElement('button');nao.type='button';nao.className='a';
+    nao.textContent='Recusar';
+    nao.onclick=function(){recusarPedido(p.code,p.nick)};
+    row.appendChild(sim);row.appendChild(nao);
+    d.appendChild(txt);d.appendChild(row);box.appendChild(d);
+  });
+}
 function pintarAmigos(){
+  pintarPedidos();
   var lista=amigos(),box=$('amLista');
   box.innerHTML='';
   if(!lista.length){
@@ -3846,7 +3908,17 @@ function pintarAmigos(){
     var info=document.createElement('span');
     var nome=document.createElement('span');nome.textContent='🎲 '+a.nick;
     var cod=document.createElement('small');cod.textContent=a.code;
-    info.appendChild(nome);info.appendChild(cod);
+    var estado=document.createElement('span');
+    estado.className='am-estado '+(a.status==='pendente'?'espera':'ok');
+    estado.textContent=a.status==='pendente'?'⏳ aguardando aceitar':'✅ amigo confirmado';
+    info.appendChild(nome);info.appendChild(cod);info.appendChild(estado);
+    d.appendChild(info);
+    if(a.status==='pendente'){
+      var re=document.createElement('button');re.type='button';re.className='am-reenviar';
+      re.textContent='Reenviar pedido';
+      re.onclick=function(){enviarPedido(a,re)};
+      d.appendChild(re);
+    }
     var x=document.createElement('button');x.type='button';x.className='am-x';
     x.textContent='✕';x.setAttribute('aria-label','Remover '+a.nick);
     x.onclick=function(){
@@ -3854,7 +3926,7 @@ function pintarAmigos(){
       pintarAmigos();pintarConvites();
       aviso(a.nick+' saiu da tua lista de amigos.');
     };
-    d.appendChild(info);d.appendChild(x);box.appendChild(d);
+    d.appendChild(x);box.appendChild(d);
   });
 }
 function adicionar(codigoBruto,apelidoBruto){
@@ -3862,11 +3934,33 @@ function adicionar(codigoBruto,apelidoBruto){
   if(!code){aviso('Confere o código: é tipo MAG-7K2P 😉');return false}
   if(code===meuCodigo){aviso('Esse é o teu próprio código 😅 Pede o código do teu amigo.');return false}
   var lista=amigos();
-  if(lista.some(function(a){return a.code===code})){aviso('Esse amigo já tá na tua lista 👍');return false}
-  var nick=limpo(apelidoBruto,20)||code;
-  lista.push({code:code,nick:nick});
+  var existente=lista.filter(function(a){return a.code===code})[0];
+  if(existente&&existente.status!=='pendente'){aviso('Vocês já são amigos 👍');return false}
+  var nick=limpo(apelidoBruto,20)||(existente?existente.nick:code);
+  /* ele já tinha te mandado pedido? adicionar de volta = aceite dos dois lados */
+  var pedidoDele=pedidosRecebidos().filter(function(p){return p.code===code})[0];
+  if(pedidoDele){
+    if(existente){existente.status='confirmado';existente.nick=nick}
+    else lista.push({code:code,nick:nick,status:'confirmado'});
+    salvarAmigos(lista);
+    salvarPedidos(pedidosRecebidos().filter(function(p){return p.code!==code}));
+    pintarAmigos();pintarConvites();
+    enviarBroadcast(code,'amizade-aceita',
+      {tipo:'amizade-aceita',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
+    aviso('🎉 Agora você e '+nick+' são amigos dos dois lados!');
+    return true;
+  }
+  if(existente){
+    existente.nick=nick;salvarAmigos(lista);pintarAmigos();pintarConvites();
+    aviso('⏳ O pedido pro '+nick+' já foi mandado. Reenviando...');
+    enviarPedido(existente,null);
+    return true;
+  }
+  var novo={code:code,nick:nick,status:'pendente'};
+  lista.push(novo);
   salvarAmigos(lista);pintarAmigos();pintarConvites();
-  aviso('🎉 '+nick+' entrou pra tua lista de amigos!');
+  aviso('👋 Pedido de amizade mandado pro '+nick+'! Ele precisa abrir o app e tocar em Aceitar.');
+  enviarPedido(novo,null);
   return true;
 }
 $('amAdicionar').onclick=function(){
@@ -3936,6 +4030,11 @@ function pintarConvites(){
     box.appendChild(p);return;
   }
   lista.forEach(function(a){
+    if(a.status==='pendente'){
+      var espera=document.createElement('span');espera.className='am-aguardando';
+      espera.textContent='⏳ '+a.nick+' aguardando aceitar';
+      box.appendChild(espera);return;
+    }
     var b=document.createElement('button');b.type='button';
     b.textContent='🎲 Chamar '+a.nick;
     b.onclick=function(){enviarConvite(a,b)};
@@ -3981,6 +4080,15 @@ function ouvirConvites(){
     meuCanal.on('broadcast',{event:'convite'},function(msg){
       receberConvite(msg&&msg.payload);
     });
+    meuCanal.on('broadcast',{event:'pedido-amizade'},function(msg){
+      receberPedido(msg&&msg.payload);
+    });
+    meuCanal.on('broadcast',{event:'amizade-aceita'},function(msg){
+      receberAceita(msg&&msg.payload);
+    });
+    meuCanal.on('broadcast',{event:'amizade-recusada'},function(msg){
+      receberRecusada(msg&&msg.payload);
+    });
     meuCanal.subscribe(function(st){
       if(st==='SUBSCRIBED'){clearTimeout(retryTimer);return}
       if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){
@@ -4000,36 +4108,55 @@ document.addEventListener('visibilitychange',function(){
   if(!document.hidden)ouvirConvites();
 });
 
-function enviarConvite(amigo,btn){
-  if(!salaAtual){aviso('Cria a sala primeiro, depois chama a galera 😉');return Promise.resolve(false)}
+function enviarBroadcast(codigo,evento,payload){
   var client=clienteSb();
-  if(!client){aviso('Sem conexão agora. Manda o link da sala no WhatsApp 😉');return Promise.resolve(false)}
-  if(btn){btn.disabled=true;btn.textContent='Chamando '+amigo.nick+'...'}
-  var payload={tipo:'convite',de:meuNome(),deCodigo:meuCodigo,codigoSala:salaAtual,ts:Date.now()};
+  if(!client)return Promise.resolve(false);
   return new Promise(function(resolve){
-    var feito=false;
-    var ch;
-    try{ch=client.channel(canalDe(amigo.code),{config:{broadcast:{self:false}}})}
-    catch(e){terminar(false);return}
+    var feito=false,ch;
+    try{ch=client.channel(canalDe(codigo),{config:{broadcast:{self:false}}})}
+    catch(e){resolve(false);return}
     var timer=setTimeout(function(){terminar(false)},8000);
     function terminar(ok){
       if(feito)return;feito=true;clearTimeout(timer);
       try{if(sb)sb.removeChannel(ch)}catch(e){}
-      if(btn){btn.disabled=false;btn.textContent='🎲 Chamar '+amigo.nick}
-      aviso(ok
-        ?'🎲 Convite mandado pro '+amigo.nick+'! Se ele estiver com o app aberto, já aparece na tela dele.'
-        :'Não consegui mandar agora 😅 Tenta o link da sala no WhatsApp.');
       resolve(ok);
     }
     ch.subscribe(function(st){
       if(st==='SUBSCRIBED'){
         try{
-          var p=ch.send({type:'broadcast',event:'convite',payload:payload});
+          var p=ch.send({type:'broadcast',event:evento,payload:payload});
           if(p&&p.then)p.then(function(){terminar(true)},function(){terminar(false)});
           else setTimeout(function(){terminar(true)},400);
         }catch(e){terminar(false)}
       }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')terminar(false);
     });
+  });
+}
+function enviarPedido(amigo,btn){
+  var payload={tipo:'pedido-amizade',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()};
+  if(btn){btn.disabled=true;btn.textContent='Enviando...'}
+  return enviarBroadcast(amigo.code,'pedido-amizade',payload).then(function(ok){
+    if(btn){btn.disabled=false;btn.textContent='Reenviar pedido'}
+    aviso(ok
+      ?'👋 Pedido reenviado pro '+amigo.nick+'! Se ele estiver com o app aberto, já aparece na tela dele.'
+      :'Não consegui mandar agora 😅 Confere a internet e tenta de novo — o pedido continua aguardando.');
+    return ok;
+  });
+}
+function enviarConvite(amigo,btn){
+  if(!salaAtual){aviso('Cria a sala primeiro, depois chama a galera 😉');return Promise.resolve(false)}
+  if(amigo.status==='pendente'){
+    aviso('⏳ '+amigo.nick+' ainda não aceitou o pedido de amizade. Quando ele aceitar, dá pra chamar pra sala.');
+    return Promise.resolve(false);
+  }
+  if(btn){btn.disabled=true;btn.textContent='Chamando '+amigo.nick+'...'}
+  var payload={tipo:'convite',de:meuNome(),deCodigo:meuCodigo,codigoSala:salaAtual,ts:Date.now()};
+  return enviarBroadcast(amigo.code,'convite',payload).then(function(ok){
+    if(btn){btn.disabled=false;btn.textContent='🎲 Chamar '+amigo.nick}
+    aviso(ok
+      ?'🎲 Convite mandado pro '+amigo.nick+'! Se ele estiver com o app aberto, já aparece na tela dele.'
+      :'Não consegui mandar agora 😅 Tenta o link da sala no WhatsApp.');
+    return ok;
   });
 }
 
@@ -4042,9 +4169,19 @@ modal.innerHTML='<div class="am-cartao" role="dialog" aria-modal="true" aria-lab
 document.body.appendChild(modal);
 var convitePendente=null,ultimos={};
 function fecharModal(){modal.classList.remove('show');convitePendente=null}
-$('amAgoraNao').onclick=fecharModal;
+$('amAgoraNao').onclick=function(){
+  if(convitePendente&&convitePendente.kind==='pedido'){
+    var p=convitePendente;fecharModal();recusarPedido(p.deCodigo,p.de);
+    return;
+  }
+  fecharModal();
+};
 $('amEntrar').onclick=function(){
   if(!convitePendente){fecharModal();return}
+  if(convitePendente.kind==='pedido'){
+    var p=convitePendente;fecharModal();aceitarPedido(p.deCodigo,p.de);
+    return;
+  }
   var code=convitePendente.codigoSala;
   fecharModal();
   entrarNaSala(code);
@@ -4081,11 +4218,109 @@ function receberConvite(payload){
     var conhecido=amigos().filter(function(a){return a.code===deCodigo})[0];
     if(conhecido)de=conhecido.nick;
   }
-  convitePendente={de:de,codigoSala:sala};
+  convitePendente={kind:'convite',de:de,codigoSala:sala};
+  $('amEntrar').textContent='Entrar na sala';
+  $('amAgoraNao').textContent='Agora não';
   $('amModalTitulo').textContent='🎲 '+de+' te chamou pra jogar Magnata!';
   $('amModalTexto').textContent='Sala '+sala+' — bora? Se a sala já tiver fechado, o jogo avisa sem travar.';
   modal.classList.add('show');
   try{if(navigator.vibrate)navigator.vibrate(120)}catch(e){}
+  return true;
+}
+
+/* ---------- pedido de amizade (amizade dos dois lados) ---------- */
+function confirmarAmigo(code,nick){
+  var lista=amigos();
+  var existente=lista.filter(function(a){return a.code===code})[0];
+  if(existente){
+    existente.status='confirmado';
+    if(nick&&(!existente.nick||existente.nick===code))existente.nick=nick;
+  }else{
+    lista.push({code:code,nick:nick||code,status:'confirmado'});
+  }
+  salvarAmigos(lista);
+  salvarPedidos(pedidosRecebidos().filter(function(p){return p.code!==code}));
+  pintarAmigos();pintarConvites();
+}
+function receberPedido(payload){
+  if(!payload||typeof payload!=='object'||payload.tipo!=='pedido-amizade')return false;
+  var deCodigo=normAmigo(payload.deCodigo);
+  if(!deCodigo||deCodigo===meuCodigo)return false;
+  var de=limpo(payload.deNome,20)||'Um amigo';
+  var ts=+payload.ts||0,agora=Date.now();
+  if(ts&&agora-ts>600000)return false; /* pedido velho (mais de 10 min): expirou */
+  var conhecido=amigos().filter(function(a){return a.code===deCodigo})[0];
+  if(conhecido&&conhecido.status!=='pendente'){
+    /* já são amigos: confirma de volta pro outro lado ficar sincronizado */
+    enviarBroadcast(deCodigo,'amizade-aceita',
+      {tipo:'amizade-aceita',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
+    return true;
+  }
+  if(conhecido&&conhecido.status==='pendente'){
+    /* os dois se adicionaram: aceite mútuo automático */
+    confirmarAmigo(deCodigo,conhecido.nick);
+    enviarBroadcast(deCodigo,'amizade-aceita',
+      {tipo:'amizade-aceita',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
+    aviso('🎉 Você e '+conhecido.nick+' se adicionaram! Agora são amigos dos dois lados.');
+    return true;
+  }
+  var chave='pedido:'+deCodigo;
+  if(ultimos[chave]&&agora-ultimos[chave]<15000)return false; /* anti-spam */
+  ultimos[chave]=agora;
+  var pedidos=pedidosRecebidos().filter(function(p){return p.code!==deCodigo});
+  pedidos.push({code:deCodigo,nick:de,ts:agora});
+  salvarPedidos(pedidos);pintarPedidos();
+  if(convitePendente&&convitePendente.kind==='pedido'&&convitePendente.deCodigo===deCodigo)
+    return true; /* cartão já aberto: não duplica */
+  convitePendente={kind:'pedido',de:de,deCodigo:deCodigo};
+  $('amModalTitulo').textContent='👋 '+de+' quer ser seu amigo no Magnata';
+  $('amModalTexto').textContent='Código '+deCodigo+'. Aceitando, ele entra pra tua lista '
+    +'e você entra pra lista dele — aí dá pra chamar um ao outro pra sala.';
+  $('amEntrar').textContent='Aceitar';
+  $('amAgoraNao').textContent='Recusar';
+  modal.classList.add('show');
+  try{if(navigator.vibrate)navigator.vibrate(120)}catch(e){}
+  return true;
+}
+function aceitarPedido(code,nick){
+  code=normAmigo(code);
+  if(!code||code===meuCodigo)return false;
+  confirmarAmigo(code,limpo(nick,20));
+  enviarBroadcast(code,'amizade-aceita',
+    {tipo:'amizade-aceita',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
+  aviso('🎉 Agora vocês são amigos! Já dá pra chamar pra sala.');
+  return true;
+}
+function recusarPedido(code,nick){
+  code=normAmigo(code);
+  if(!code)return false;
+  salvarPedidos(pedidosRecebidos().filter(function(p){return p.code!==code}));
+  pintarPedidos();
+  enviarBroadcast(code,'amizade-recusada',
+    {tipo:'amizade-recusada',deCodigo:meuCodigo,deNome:meuNome(),ts:Date.now()});
+  aviso('Pedido recusado, sem ressentimentos 😉');
+  return true;
+}
+function receberAceita(payload){
+  if(!payload||typeof payload!=='object'||payload.tipo!=='amizade-aceita')return false;
+  var deCodigo=normAmigo(payload.deCodigo);
+  if(!deCodigo||deCodigo===meuCodigo)return false;
+  var conhecido=amigos().filter(function(a){return a.code===deCodigo})[0];
+  var nick=conhecido?conhecido.nick:(limpo(payload.deNome,20)||deCodigo);
+  var jaEra=!!(conhecido&&conhecido.status!=='pendente');
+  confirmarAmigo(deCodigo,nick);
+  if(!jaEra)aviso('🎉 '+nick+' aceitou! Agora vocês são amigos.');
+  return true;
+}
+function receberRecusada(payload){
+  if(!payload||typeof payload!=='object'||payload.tipo!=='amizade-recusada')return false;
+  var deCodigo=normAmigo(payload.deCodigo);
+  if(!deCodigo||deCodigo===meuCodigo)return false;
+  var conhecido=amigos().filter(function(a){return a.code===deCodigo})[0];
+  if(!conhecido||conhecido.status!=='pendente')return false;
+  salvarAmigos(amigos().filter(function(a){return a.code!==deCodigo}));
+  pintarAmigos();pintarConvites();
+  aviso(conhecido.nick+' não aceitou o pedido agora. Sem ressentimentos 😉');
   return true;
 }
 
@@ -4097,7 +4332,7 @@ try{
   if(amigoLink&&amigoLink!==meuCodigo){
     mostrarTela('t6');pintarAmigos();
     $('amCodigo').value=amigoLink;
-    aviso('🎲 Código '+amigoLink+' já preenchido: dá um apelido e toca em Adicionar amigo.');
+    aviso('🎲 Código '+amigoLink+' já preenchido: dá um apelido e toca em Adicionar amigo pra mandar o pedido.');
   }else if(salaLink.length===5){
     var campoSala=$('code');if(campoSala)campoSala.value=salaLink;
     if(window.tela)window.tela('t3');
@@ -4107,13 +4342,163 @@ try{
 }catch(e){}
 
 pintarAmigos();pintarConvites();sincronizarSala();
+if(pedidosRecebidos().length)aviso('👋 Você tem pedido de amizade esperando em Amigos!');
 window.__MagnataAmigos={
   meuCodigo:function(){return meuCodigo},
   amigos:amigos,adicionar:adicionar,normAmigo:normAmigo,
   receberConvite:receberConvite,enviarConvite:enviarConvite,
+  enviarPedido:enviarPedido,receberPedido:receberPedido,
+  aceitarPedido:aceitarPedido,recusarPedido:recusarPedido,
+  receberAceita:receberAceita,receberRecusada:receberRecusada,
+  pedidosRecebidos:pedidosRecebidos,
   entrarNaSala:entrarNaSala,mostrarTela:mostrarTela,
   salaAtual:function(){return salaAtual}
 };
+})();
+</script>
+<style id="metalico-css">
+/* ===== Ícones e botões metálicos 3D (pedido do Luan) =====
+   Acabamento premium: gradiente metálico, borda dourada, brilho no
+   topo, sombra dura + suave e efeito de apertar. Só CSS/SVG inline,
+   sem imagem pesada. A mesa de madeira e o papel continuam. */
+.metal-btn{position:relative;overflow:hidden;isolation:isolate;
+  border:2px solid #b8860b!important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -10px 18px rgba(0,0,0,.28),
+    0 6px 0 rgba(60,35,0,.85),0 16px 26px rgba(0,0,0,.38)!important;
+  text-shadow:0 2px 3px rgba(0,0,0,.45);
+  transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+.metal-btn::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.08) 38%,
+    rgba(0,0,0,.12) 72%,rgba(0,0,0,.3))}
+.metal-btn::after{content:"";position:absolute;top:-40%;bottom:-40%;left:-30%;width:36%;z-index:0;
+  pointer-events:none;transform:rotate(18deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);
+  animation:metalBrilho 4.5s ease-in-out infinite}
+@keyframes metalBrilho{0%,55%{left:-35%}85%,100%{left:115%}}
+.metal-btn:active{transform:translateY(4px)!important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -6px 12px rgba(0,0,0,.3),
+    0 2px 0 rgba(60,35,0,.85),0 8px 14px rgba(0,0,0,.35)!important}
+.metal-btn:focus-visible{outline:3px solid #ffd94d;outline-offset:2px}
+.metal-icone{position:relative;z-index:1;display:inline-grid;place-items:center;flex:none;
+  width:46px;height:46px;margin-right:12px;vertical-align:middle;border-radius:50%;
+  background:radial-gradient(circle at 32% 26%,#fff8d6,#ffe27a 34%,#f4c430 58%,#b8860b 82%,#7c4a03);
+  border:2px solid #7c4a03;
+  box-shadow:inset 0 3px 5px rgba(255,255,255,.85),inset 0 -6px 10px rgba(124,74,3,.65),
+    0 5px 9px rgba(0,0,0,.45)}
+.metal-icone svg{width:27px;height:27px;filter:drop-shadow(0 2px 1px rgba(255,255,255,.55))}
+#menu #t0 .a.metal-btn{display:flex;align-items:center;justify-content:flex-start;text-align:left;
+  padding-left:16px;color:#fff}
+.metal-vermelho{background:linear-gradient(180deg,#ff7a6b,#e0232e 42%,#a30d1d 78%,#6d0712)!important}
+.metal-laranja{background:linear-gradient(180deg,#ffc46b,#f08a12 42%,#c25e04 78%,#7c3a02)!important}
+.metal-azul{background:linear-gradient(180deg,#7db4ff,#2f6fd0 42%,#1d4b96 78%,#102c5c)!important}
+.metal-roxo{background:linear-gradient(180deg,#c39bff,#8456c9 42%,#5b3496 78%,#371d63)!important}
+.metal-prata{background:linear-gradient(180deg,#ffffff,#e8edf2 40%,#b9c4cf 78%,#7e8b98)!important;color:#24351f!important}
+/* título do menu em dourado metálico */
+#menu #t0 h2{background:linear-gradient(180deg,#8a5a00,#d9a410 38%,#fff0a6 52%,#c9920a 66%,#7c4a03);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 1px rgba(60,35,0,.45))}
+/* demais botões do menu e ações da partida: mesmo acabamento, sem exagero */
+#menu .tela .a:not(.metal-btn),#acts button{
+  border:2px solid #b8860b;position:relative;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.5),inset 0 -8px 14px rgba(0,0,0,.25),
+    0 5px 0 rgba(60,35,0,.8),0 12px 20px rgba(0,0,0,.32);
+  text-shadow:0 2px 3px rgba(0,0,0,.4);
+  transition:transform .12s ease,box-shadow .12s ease}
+#menu .tela .a:not(.metal-btn):active,#acts button:active{transform:translateY(3px);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 2px 0 rgba(60,35,0,.8),0 7px 12px rgba(0,0,0,.3)}
+/* botão Atualizar: medalha prateada com setas douradas */
+#mbUpdateBtn.metal-btn{border-radius:999px}
+#mbUpdateBtn.metal-btn svg{width:19px;height:19px;color:#8a5a00;
+  filter:drop-shadow(0 1px 0 rgba(255,255,255,.8)) drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+#mbUpdateBtn.metal-btn span{position:relative;z-index:1}
+/* peões pra escolher: medalha dourada 3D */
+#bon button{background:linear-gradient(180deg,#fffdf4,#f3e3b3);border:2px solid #b8860b;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 5px 0 rgba(60,35,0,.7),0 10px 16px rgba(0,0,0,.28)}
+#bon span{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 3px;border-radius:50%;
+  font-size:30px;filter:none;
+  background:radial-gradient(circle at 32% 26%,#fff8d6,#ffe27a 36%,#f4c430 60%,#b8860b 84%,#7c4a03);
+  border:2px solid #7c4a03;
+  box-shadow:inset 0 3px 5px rgba(255,255,255,.85),inset 0 -7px 11px rgba(124,74,3,.65),
+    0 6px 10px rgba(0,0,0,.4);text-shadow:0 2px 3px rgba(0,0,0,.35)}
+#bon button[aria-pressed=true]{border-color:#7c4a03;
+  box-shadow:0 0 0 3px #ffd94d,0 8px 0 rgba(60,35,0,.7),0 14px 22px rgba(0,0,0,.35)}
+/* peões no tabuleiro e nos cartões: moeda metálica */
+.p span{background:radial-gradient(circle at 32% 26%,#fff8d6,#ffe27a 38%,#f4c430 62%,#b8860b 86%,#7c4a03);
+  border:1.5px solid #7c4a03;
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.85),inset 0 -3px 5px rgba(124,74,3,.6),
+    0 3px 5px rgba(0,0,0,.55)}
+.p span em{filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.pz{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;vertical-align:middle;
+  background:radial-gradient(circle at 32% 26%,#fff8d6,#ffe27a 38%,#f4c430 62%,#b8860b 86%,#7c4a03);
+  border:2px solid #7c4a03;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.85),inset 0 -4px 7px rgba(124,74,3,.6)}
+/* dado prateado 3D com pintas em relevo */
+#dice .d{background:linear-gradient(145deg,#ffffff,#eef2f6 38%,#c3ccd6 72%,#8b98a6);
+  border:2px solid #7e8b98;
+  box-shadow:7px 11px 0 rgba(0,0,0,.16),0 18px 24px rgba(0,0,0,.4),
+    inset 3px 3px 5px #fff,inset -4px -4px 8px rgba(90,105,120,.65)}
+#dice .d s{background:radial-gradient(circle at 35% 30%,#5a4632,#1b1208 70%);
+  box-shadow:inset 1px 2px 2px #000,0 1px 0 rgba(255,255,255,.9),0 0 0 1.5px rgba(184,134,11,.55)}
+/* casinhas/hotel e cartas do centro com brilho metálico */
+.hs svg{filter:drop-shadow(2px 3px 2px rgba(0,0,0,.55)) saturate(1.25) contrast(1.08)}
+#mid .deck{border:2px solid #b8860b;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.6),inset 0 -8px 14px rgba(0,0,0,.22),
+    0 8px 0 rgba(60,35,0,.55),0 16px 24px rgba(0,0,0,.35)}
+/* amigos: código e chamar com acabamento dourado */
+.am-meu{border-color:#b8860b;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.8),2px 3px 0 rgba(60,35,0,.5),0 12px 20px rgba(0,0,0,.25)}
+#amConviteLista button{border-color:#7c4a03;
+  background:linear-gradient(180deg,#ffc46b,#f08a12 45%,#c25e04 80%,#7c3a02);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 5px 0 #5c2c02,0 10px 16px rgba(0,0,0,.32);
+  text-shadow:0 2px 3px rgba(0,0,0,.4)}
+@media(prefers-reduced-motion:reduce){
+  .metal-btn::after{animation:none;display:none}
+  .metal-btn,#menu .tela .a:not(.metal-btn),#acts button{transition:none}
+}
+</style>
+<script id="metalico-js">
+/* Ícones metálicos desenhados (SVG próprio) nos botões do menu e no
+   Atualizar. Roda por último, só enfeita: não muda clique nem texto. */
+(function(){
+"use strict";
+var OURO='fill="#5c3a05"';
+var icones={
+  'Jogar':'<svg viewBox="0 0 24 24" aria-hidden="true"><path '+OURO+' d="M8 5.5v13l11-6.5z"/></svg>',
+  'Amigos':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.2" r="3.4" '+OURO+'/>'
+    +'<path '+OURO+' d="M2.8 19.4c.7-3.4 3.2-5.2 6.2-5.2s5.5 1.8 6.2 5.2z"/>'
+    +'<circle cx="17.2" cy="9.2" r="2.7" fill="#8a5a00"/>'
+    +'<path fill="#8a5a00" d="M16.4 14.3c2.4.2 4.2 1.9 4.8 4.7h-4.1c-.3-1.9-.9-3.5-1.9-4.7z"/></svg>',
+  'Partida online':'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#5c3a05" stroke-width="2">'
+    +'<circle cx="12" cy="12" r="8.6"/><ellipse cx="12" cy="12" rx="4" ry="8.6"/>'
+    +'<path d="M3.6 9.2h16.8M3.6 14.8h16.8"/></svg>',
+  'Configuração':'<svg viewBox="0 0 24 24" aria-hidden="true"><g '+OURO+'>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1"/>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1" transform="rotate(45 12 12)"/>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1" transform="rotate(90 12 12)"/>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1" transform="rotate(135 12 12)"/>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1" transform="rotate(180 12 12)"/>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1" transform="rotate(225 12 12)"/>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1" transform="rotate(270 12 12)"/>'
+    +'<rect x="10.6" y="2.6" width="2.8" height="4.4" rx="1" transform="rotate(315 12 12)"/>'
+    +'<circle cx="12" cy="12" r="5.4"/></g><circle cx="12" cy="12" r="2.5" fill="#ffe27a"/></svg>'
+};
+var cores={'Jogar':'metal-vermelho','Amigos':'metal-laranja',
+  'Partida online':'metal-azul','Configuração':'metal-roxo'};
+var t0=document.getElementById('t0');
+if(t0){
+  t0.querySelectorAll('button').forEach(function(b){
+    var rotulo=b.textContent.trim();
+    if(!icones[rotulo]||b.querySelector('.metal-icone'))return;
+    b.classList.add('metal-btn',cores[rotulo]);
+    var ic=document.createElement('span');
+    ic.className='metal-icone';ic.setAttribute('aria-hidden','true');
+    ic.innerHTML=icones[rotulo];
+    b.insertBefore(ic,b.firstChild);
+  });
+}
+var atualizar=document.getElementById('mbUpdateBtn');
+if(atualizar)atualizar.classList.add('metal-btn','metal-prata');
+window.__metalico={icones:Object.keys(icones)};
 })();
 </script>
 </body></html>
