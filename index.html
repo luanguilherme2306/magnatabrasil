@@ -2650,7 +2650,7 @@ modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('s
 
 /* ---------- animação casa a casa ---------- */
 let animating=false,skipAnim=false,stepOverride=0,prevPosAnim=null,trailTimers=[];
-skipBtn.onclick=()=>{skipAnim=true;limparGhost()};
+skipBtn.onclick=()=>{skipAnim=true};
 function stepMs(p){
   if(stepOverride)return stepOverride;
   if(reduced)return 35;
@@ -2661,71 +2661,24 @@ function highlight(i,final,pc,dir,semFx){
   cells.forEach(c=>c.classList.remove('mb-step','mb-final'));
   const cell=cells[i];if(!cell)return;
   cell.classList.add(final?'mb-final':'mb-step');
-  if(pc!=null&&!semFx&&window.__mbPeaoFx)try{__mbPeaoFx(i,pc,dir,final,cell)}catch(e){}
   try{
     const r=cell.getBoundingClientRect();
     if(r.bottom<70||r.top>innerHeight-90||r.right<0||r.left>innerWidth)
       cell.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center',inline:'center'});
   }catch(e){}
 }
-function passoFx(pc,k,steps){
-  if(pc!=null&&window.__mbPeaoSom)try{__mbPeaoSom(pc,k,steps)}catch(e){}
-  else try{if(window.sfx&&sfx.passo)sfx.passo()}catch(e){}
-  vibrate(pc===1?30:8);
+function passoFx(){
+  try{if(window.sfx&&sfx.passo)sfx.passo()}catch(e){}
+  vibrate(8);
 }
 
-/* peao fantasma: desliza de verdade da casa anterior pra proxima (FLIP),
-   com arco, sombra no chao e personalidade por peao. O peao real fica
-   escondido durante o voo e aparece no pouso. */
-let ghostEls=[];
-function limparGhost(){ghostEls.forEach(e=>{try{e.remove()}catch(x){}});ghostEls=[]}
-function tokenAtual(i){const c=cells[i];return c?(c.querySelector('.p span.atual')||c.querySelector('.p span')):null}
-function voarPeao(a,para,pc,dir,ms){
-  limparGhost();
-  if(reduced||ms<90)return;
-  const tokPara=tokenAtual(para);
-  if(!a||!tokPara||!tokPara.animate)return;
-  let b;try{b=tokPara.getBoundingClientRect()}catch(e){return}
-  if(!a.width||!b.width)return;
-  const dx=b.left-a.left,dy=b.top-a.top;
-  if(!dx&&!dy)return;
-  const g=tokPara.cloneNode(true);
-  g.classList.add('mb-ghost');g.classList.remove('atual');
-  g.style.cssText='left:'+a.left+'px;top:'+a.top+'px;width:'+a.width+'px;height:'+a.height+'px;'+
-    'font-size:'+getComputedStyle(tokPara).fontSize+';border-color:'+tokPara.style.borderColor;
-  const sh=document.createElement('i');sh.className='mb-ghost-shadow';
-  sh.style.cssText='left:'+(a.left+a.width*.12)+'px;top:'+(a.top+a.height*.82)+'px;width:'+(a.width*.76)+'px;height:'+Math.max(4,a.height*.2)+'px';
-  document.body.append(sh,g);ghostEls=[sh,g];
-  tokPara.style.visibility='hidden';
-  const arco=[4,11,0,3,8,4,1,13][pc==null?4:pc];
-  const lado=dx<0?-1:1, curva=(para%10===0);
-  const meio='translate('+(dx*.5)+'px,'+(dy*.5-arco)+'px)';
-  const fim='translate('+dx+'px,'+dy+'px)';
-  try{
-    g.animate([
-      {transform:'translate(0,0) scale(1)'},
-      {transform:meio+' scale('+(pc===1?1.14:1.08)+')',offset:.52},
-      {transform:fim+' scale(1)'}
-    ],{duration:ms,easing:pc===2||pc===3||pc===6?'cubic-bezier(.3,.7,.3,1)':'cubic-bezier(.35,.65,.35,1)',fill:'forwards'});
-    sh.animate([
-      {transform:'translate(0,0) scale(1)',opacity:.5},
-      {transform:'translate('+(dx*.5)+'px,'+(dy*.5)+'px) scale('+(arco>6?.55:.85)+')',opacity:arco>6?.22:.42,offset:.52},
-      {transform:fim+' scale(1)',opacity:.5}
-    ],{duration:ms,easing:'ease-in-out',fill:'forwards'});
-    const em=g.querySelector('em')||g;
-    const giro={
-      0:[{transform:'rotate(0)'},{transform:'rotate(-15deg) translateY(-1px)',offset:.3},{transform:'rotate(15deg) translateY(-1px)',offset:.65},{transform:'rotate(0)'}],
-      1:[{transform:'scale(1,1)'},{transform:'scale(.96,1.1)',offset:.45},{transform:'scale(1.24,.76)',offset:.86},{transform:'scale(1,1)'}],
-      2:[{transform:'scaleX('+lado+') rotate(0)'},{transform:'scaleX('+lado+') rotate('+(curva?-13:-3)+'deg) translateY(-.5px)',offset:.55},{transform:'scaleX('+lado+') rotate(0)'}],
-      3:[{transform:'rotate(-7deg) translateY(1px)'},{transform:'rotate(6deg) translateY(-2px)',offset:.5},{transform:'rotate(-3deg) translateY(0)'}],
-      4:[{transform:'rotate(-8deg)'},{transform:'rotate(7deg)',offset:.45},{transform:'rotate(-5deg)',offset:.75},{transform:'rotate(0)'}],
-      5:[{transform:'rotate(-16deg)'},{transform:'rotate(16deg)',offset:.5},{transform:'rotate(-8deg)',offset:.8},{transform:'rotate(0)'}],
-      6:[{transform:'scale(1.1,.74) translateY(2px)'},{transform:'scale(1.14,.7) translateY(2.5px)',offset:.55},{transform:'scale(1,1)'}],
-      7:[{transform:'rotate(0) scale(1)'},{transform:'rotate(190deg) scale(1.12)',offset:.55},{transform:'rotate(360deg) scale(1)'}]
-    }[pc==null?4:pc];
-    em.animate(giro,{duration:ms,easing:'ease-in-out',fill:'forwards'});
-  }catch(e){}
-  setTimeout(()=>{try{tokPara.style.visibility=''}catch(e){} limparGhost()},ms+30);
+/* pulinho classico: o bonequinho pula na casa que acabou de pisar */
+function pularPeao(i){
+  if(reduced)return;
+  const c=cells[i];if(!c)return;
+  const tok=c.querySelector('.p span.atual')||c.querySelector('.p span');
+  if(!tok)return;
+  tok.classList.remove('mb-hop');void tok.offsetWidth;tok.classList.add('mb-hop');
 }
 const origMove=move;
 move=function(n){
@@ -2738,7 +2691,6 @@ move=function(n){
   phase='anim';
   say('🚶 '+p.n+(n>0?' andando ':' voltando ')+steps+(steps===1?' casa…':' casas…'));
   draw();highlight(from,false);
-  if(window.__mbPeaoInicio)try{__mbPeaoInicio(p.pc)}catch(e){}
   skipBtn.classList.add('show');
   let k=0;
   const finish=()=>{
@@ -2746,26 +2698,20 @@ move=function(n){
     p.pos=(from+n+80)%40;
     if(passStart){p.m+=bonus;log(p.n+' passou na largada e pegou R$'+bonus+' 🏁')}
     animating=false;
-    draw();highlight(p.pos,true,p.pc,dir);passoFx(p.pc,steps,steps);vibrate(25);
-    if(window.__mbPeaoFim)try{__mbPeaoFim(p.pc)}catch(e){}
+    draw();highlight(p.pos,true);pularPeao(p.pos);passoFx();vibrate(25);
     setTimeout(()=>{cells.forEach(c=>c.classList.remove('mb-step','mb-final'));land()},
       reduced?40:380);
   };
   const step=()=>{
-    if(skipAnim){limparGhost();return finish()}
-    const de=p.pos,ms=stepMs(p);
+    if(skipAnim)return finish();
+    const ms=stepMs(p);
     k++;
     p.pos=(from+dir*k+80)%40;
-    /* guarda o retangulo do peao antes do redesenho pra voar suave */
-    const tokAntes=tokenAtual(de),rectAntes=tokAntes?tokAntes.getBoundingClientRect():null;
-    draw();highlight(p.pos,k===steps,p.pc,dir,true);
-    if(rectAntes&&rectAntes.width)voarPeao(rectAntes,p.pos,p.pc,dir,ms);
-    setTimeout(()=>{if(!skipAnim){highlight(p.pos,k===steps,p.pc,dir);passoFx(p.pc,k,steps)}},Math.round(ms*.78));
+    draw();highlight(p.pos,k===steps);pularPeao(p.pos);passoFx();
     if(k>=steps){
       skipBtn.classList.remove('show');
       if(passStart){p.m+=bonus;log(p.n+' passou na largada e pegou R$'+bonus+' 🏁')}
       animating=false;vibrate(25);
-      if(window.__mbPeaoFim)try{__mbPeaoFim(p.pc)}catch(e){}
       setTimeout(()=>{cells.forEach(c=>c.classList.remove('mb-step','mb-final'));land()},
         reduced?40:380);
       return;
@@ -4766,39 +4712,8 @@ window.__mb3d={alternar:alternar,
 </script>
 
 <style id="peoes-anim-css">
-/* ===== Animacao suave de cada peao + camera dos dados no centro =====
-   O peao voa de verdade entre as casas (fantasma FLIP com sombra),
-   cada um com seu jeitinho. Efeitos discretos, sem tapar o tabuleiro. */
+/* ===== Camera dos dados no centro (peoes pulam casa a casa, classico) ===== */
 #board{position:relative;transition:transform .45s cubic-bezier(.3,.8,.35,1)}
-#mbFxLayer{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:visible}
-.mb-fx{position:absolute;transform:translate(-50%,-50%);pointer-events:none;will-change:transform,opacity}
-.mb-fx-poeira{width:11px;height:11px;border-radius:50%;
-  background:radial-gradient(circle,rgba(232,222,204,.85),rgba(200,185,160,0) 70%);
-  animation:mbPoeira .5s ease-out forwards}
-@keyframes mbPoeira{to{transform:translate(-150%,-80%) scale(1.9);opacity:0}}
-.mb-fx-onda{font:900 17px Georgia,serif;color:#2f9be8;text-shadow:0 1px 0 #fff;
-  animation:mbOnda .55s ease-out forwards}
-@keyframes mbOnda{0%{transform:translate(-50%,-30%) scale(.6);opacity:0}
-  35%{opacity:.95}100%{transform:translate(-50%,-120%) scale(1.35);opacity:0}}
-.mb-fx-rachadura{width:108%;height:108%;opacity:.9;animation:mbRacha .16s ease-out}
-@keyframes mbRacha{from{transform:translate(-50%,-50%) scale(.35);opacity:0}}
-.mb-fx-rachadura.saindo{transition:opacity 1s;opacity:0}
-.mb-fx-patinha,.mb-fx-brilho,.mb-fx-neve{font-size:13px;animation:mbSobe .6s ease-out forwards}
-@keyframes mbSobe{to{transform:translate(-50%,-175%) scale(1.25) rotate(12deg);opacity:0}}
-#wrap.mb-treme{animation:mbTreme .22s ease-in-out}
-@keyframes mbTreme{30%{transform:translate(1.5px,1px)}65%{transform:translate(-1.5px,-.5px)}}
-/* peao fantasma voando entre casas + sombra que acompanha */
-.mb-ghost{position:fixed;z-index:64;pointer-events:none;margin:0;display:grid;place-items:center;
-  border-radius:50%;border:2px solid #f4c430;line-height:1;
-  background:linear-gradient(145deg,#fff8e1,#f4c430 55%,#c9920a);
-  box-shadow:inset 0 2px 3px rgba(255,255,255,.9),inset 0 -3px 5px rgba(124,74,3,.55),0 10px 14px rgba(0,0,0,.45);
-  will-change:transform}
-.mb-ghost em{font-style:normal;display:block;will-change:transform}
-.mb-ghost-shadow{position:fixed;z-index:63;pointer-events:none;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(30,18,4,.55),transparent);will-change:transform,opacity}
-/* destaque da casa pisada: anel dourado macio, sem contorno duro */
-.c.mb-step{outline:none!important;box-shadow:inset 0 0 0 3px rgba(47,191,95,.9),inset 0 0 18px rgba(47,191,95,.45)!important;filter:brightness(1.12)}
-.c.mb-final{outline:none!important;box-shadow:inset 0 0 0 3px #f4c430,inset 0 0 22px rgba(244,196,48,.6)!important}
 /* camera dos dados: tabuleiro visivel atras, zoom macio, sem tela opaca */
 body.mb-dice-zoom #wrap{overflow:hidden}
 body.mb-dice-zoom #board{transform:rotateX(15deg) scale(1.13)}
@@ -4816,137 +4731,18 @@ body.mb-dice-zoom.mb3d #board{transform:rotateX(15deg) scale(1.13)}
 #dcHint{font-size:13.5px;opacity:.92}
 @media(max-width:699px){#dcDice{bottom:32%}#dcTable{bottom:9%}}
 @media(prefers-reduced-motion:reduce){
-  #wrap.mb-treme{animation:none}
-  .mb-fx{animation:none}
   body.mb-dice-zoom #board{transform:none}
   #diceCam{transition:none}
 }
 </style>
 <script id="peoes-anim-js">
-/* ===== Magnata Brasil — cada peao anda do seu jeito + camera dos dados ===== */
+/* ===== Magnata Brasil — camera dos dados (toque pula a animacao) ===== */
 (function(){
 "use strict";
-var reduced=false;
-try{reduced=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
-var board=document.getElementById('board'),wrap=document.getElementById('wrap');
-var layer=null;
-function fxLayer(){
-  if(!board)return null;
-  if(!layer||layer.parentNode!==board){
-    layer=document.createElement('div');layer.id='mbFxLayer';
-    layer.setAttribute('aria-hidden','true');board.appendChild(layer);
-  }
-  return layer;
-}
-function posFx(el,cell){
-  try{
-    el.style.left=(cell.offsetLeft+cell.offsetWidth/2)+'px';
-    el.style.top=(cell.offsetTop+cell.offsetHeight/2)+'px';
-  }catch(e){el.style.left='50%';el.style.top='50%'}
-}
-function spawn(cell,cls,texto,ms,dx,dy){
-  var L=fxLayer();if(!L||!cell)return null;
-  var el=document.createElement('span');
-  el.className='mb-fx '+cls;if(texto)el.textContent=texto;
-  posFx(el,cell);
-  if(dx)el.style.marginLeft=dx+'px';
-  if(dy)el.style.marginTop=dy+'px';
-  L.appendChild(el);
-  if(ms)setTimeout(function(){try{el.remove()}catch(e){}},ms);
-  return el;
-}
-var RACHADURA='<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">'+
-  '<path d="M50 50 L18 22 L30 30 L8 12 M50 50 L82 26 L70 38 L94 20 M50 50 L44 88 L56 74 L64 96 '+
-  'M50 50 L14 66 L30 62 L10 84 M50 50 L86 70 L72 64 L92 88" fill="none" stroke="#2b1c10" '+
-  'stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function rachar(cell){
-  var el=spawn(cell,'mb-fx-rachadura','',0);
-  if(!el)return;
-  el.innerHTML=RACHADURA;
-  /* a rachadura fica um pouquinho e depois conserta sozinha */
-  setTimeout(function(){el.classList.add('saindo')},2600);
-  setTimeout(function(){try{el.remove()}catch(e){}},3900);
-}
-function tremer(){
-  if(reduced||!wrap)return;
-  wrap.classList.remove('mb-treme');void wrap.offsetWidth;wrap.classList.add('mb-treme');
-  setTimeout(function(){wrap.classList.remove('mb-treme')},300);
-}
-/* efeito visual de cada casa pisada, por peao */
-window.__mbPeaoFx=function(i,pc,dir,final,cell){
-  if(reduced||!cell)return;
-  if(pc===0){spawn(cell,'mb-fx-neve','❄',650,-8,6)}
-  else if(pc===1){rachar(cell);tremer()}
-  else if(pc===2){spawn(cell,'mb-fx-poeira','',520,-9,8)}
-  else if(pc===3){spawn(cell,'mb-fx-onda','〜',580,0,10)}
-  else if(pc===4){spawn(cell,'mb-fx-patinha','🐾',650,-8,8)}
-  else if(pc===5){spawn(cell,'mb-fx-patinha','🪶',650,8,4)}
-  else if(pc===6){spawn(cell,'mb-fx-patinha','🐾',600,6,9)}
-  else if(pc===7){spawn(cell,'mb-fx-brilho','✨',640,-8,-8)}
-};
-/* ---------- sons sintetizados de cada peao (respeita o toggle) ---------- */
-var ac=null,noiseBuf=null;
-function somLigado(){return !(window.sfx&&window.sfx.on===false)}
-function audio(){
-  if(!somLigado())return null;
-  try{
-    if(!ac){
-      ac=new(window.AudioContext||window.webkitAudioContext)();
-      noiseBuf=ac.createBuffer(1,ac.sampleRate*.4,ac.sampleRate);
-      var d=noiseBuf.getChannelData(0);
-      for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-    }
-    if(ac.state==='suspended')ac.resume();
-    return ac;
-  }catch(e){return null}
-}
-function tom(f0,f1,dur,vol,tipo,delay){
-  if(!audio())return;
-  var t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();
-  o.type=tipo||'sine';o.frequency.setValueAtTime(f0,t);
-  if(f1)o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.03);
-}
-function ruido(dur,vol,freq,delay){
-  if(!audio())return;
-  var t=ac.currentTime+(delay||0),src=ac.createBufferSource(),
-      f=ac.createBiquadFilter(),g=ac.createGain();
-  src.buffer=noiseBuf;src.loop=true;f.type='lowpass';f.frequency.value=freq||800;
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-  src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t);src.stop(t+dur+.03);
-}
-function rugido(){tom(95,48,.5,.2,'sawtooth',0);tom(64,38,.55,.16,'square',.03);ruido(.45,.08,420,0)}
-window.__mbPeaoSom=function(pc,k,steps){
-  if(!somLigado())return;
-  if(pc===0){if(k%2)tom(1150,1500,.07,.05,'sine',0)}                    /* pinguim: piadinho */
-  else if(pc===1){tom(68,34,.16,.3,'sine',0);ruido(.12,.16,300,0)}      /* dino: pisada forte */
-  else if(pc===2){tom(72,118,.2,.1,'sawtooth',0);ruido(.14,.04,900,0)}  /* carro: motorzinho */
-  else if(pc===3){ruido(.3,.07,620,0)}                                  /* navio: agua */
-  else if(pc===4){if(k===1||k%4===0){tom(420,190,.09,.14,'square',0);tom(420,190,.09,.12,'square',.13)}}
-  else if(pc===5){if(k===1||k%3===0)tom(330,170,.14,.13,'sawtooth',0)}  /* pato: grasnado */
-  else if(pc===6){ruido(.1,.03,1400,0)}                                 /* gato: passo suave */
-  else if(pc===7){tom(1568,1568,.22,.07,'sine',0)}                      /* cartola: sininho */
-};
-window.__mbPeaoInicio=function(pc){
-  if(!somLigado())return;
-  if(pc===1)rugido();
-  else if(pc===2)tom(60,150,.35,.12,'sawtooth',0);
-  else if(pc===7){tom(1319,1319,.2,.07,'sine',0);tom(1760,1760,.26,.07,'sine',.09)}
-};
-window.__mbPeaoFim=function(pc){
-  if(!somLigado())return;
-  if(pc===1){tom(68,34,.18,.26,'sine',0);ruido(.14,.13,300,0)}
-  else if(pc===6){tom(720,980,.16,.09,'sine',0);tom(980,640,.22,.09,'sine',.15)} /* miado */
-  else if(pc===4){tom(440,200,.09,.13,'square',0)}
-  else if(pc===7){[1568,2093,2637].forEach(function(f,i){tom(f,f,.24,.06,'sine',i*.08)})}
-};
-/* tocar em qualquer lugar da camera dos dados pula a animacao */
 var cam=document.getElementById('diceCam'),skip=document.getElementById('dcSkip');
 if(cam&&skip)cam.addEventListener('pointerdown',function(e){
   if(e.target!==skip)skip.click();
 });
-window.__mbPeoes={fx:window.__mbPeaoFx,som:window.__mbPeaoSom};
 })();
 </script>
 
