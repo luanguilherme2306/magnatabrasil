@@ -1035,8 +1035,7 @@ const mkBtn=(id,text)=>{const b=document.createElement('button');b.className='a'
 const sellBtn=mkBtn('maxSell','🏦 Vender bens');
 const newBtn=mkBtn('maxNew','🆕 Nova partida');
 const themeBtn=mkBtn('maxTheme','☀️ Tema claro');
-const saveTag=document.createElement('span');saveTag.id='maxSave';saveTag.textContent='💾 Salva sozinho';
-toolbar.appendChild(saveTag);
+const saveTag=document.createElement('span');saveTag.id='maxSave';saveTag.textContent='';saveTag.hidden=true;
 
 const side=$x('side');
 const mkPanel=(title,bodyId)=>{
@@ -1121,17 +1120,8 @@ function paintPanels(){
 
 /* ---------- salvar / continuar ---------- */
 let saveTimer=0;
-function saveNow(){
-  if(!started||!P||(typeof NET!=='undefined'&&NET&&NET.live))return;
-  try{
-    const data={v:1,at:Date.now(),P,own,h,cur,
-      phase:['dice','anim','auction'].includes(phase)?'end':phase,
-      dbl,logs,D,rule,bonus,tr,sq,stats,msg:$x('msg').textContent};
-    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
-    saveTag.textContent='💾 Salvo às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-  }catch(e){saveTag.textContent='💾 Não deu para salvar neste aparelho'}
-}
-function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,250)}
+function saveNow(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
+function saveSoon(){}
 function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
 function readSave(){
   try{
@@ -1174,20 +1164,17 @@ function restore(d){
   say(d.msg||('Vez de '+P[cur].n));
   draw();
   clearTimeout(timer); /* nada anda atrás do menu; o Continuar chama draw() de novo */
-  const cont=$x('cont');cont.hidden=false;cont.textContent='▶ Continuar partida salva';
-  saveTag.textContent='💾 Partida salva encontrada';
+  const cont=$x('cont');cont.hidden=true;cont.textContent='';
 }
 
 /* nova partida (apaga a salva) */
 const menuNew=document.createElement('button');
-menuNew.className='a';menuNew.type='button';menuNew.textContent='🗑 Apagar partida salva e começar outra';
-$x('t0').insertBefore(menuNew,$x('play'));
+menuNew.className='a';menuNew.type='button';menuNew.textContent='Nova partida';menuNew.hidden=true;
 function newGame(){
   if(!confirm('Começar uma nova partida? A partida salva será apagada.'))return;
   clearSave();started=false;stats=freshStats(1500);prevMoney=null;prevPos=null;prevPhase=null;lastLeader=-1;
   closeModal();clearTimeout(timer);
   $x('cont').hidden=true;menuNew.hidden=true;
-  saveTag.textContent='💾 Salva sozinho';
   tela('t0');$x('menu').hidden=false;
   paintPanels();
 }
@@ -1474,10 +1461,9 @@ window.__maxBridge={
 };
 
 /* ---------- partida salva ao abrir ---------- */
-const saved=readSave();
-menuNew.hidden=!saved;
-if(saved)restore(saved);
-else paintPanels();
+clearSave(); /* sem salvar partida: sempre começa do menu */
+menuNew.hidden=true;
+paintPanels();
 paintSellBtn();
 addEventListener('beforeunload',saveNow);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
@@ -3425,7 +3411,7 @@ if(t0){
   var play=document.getElementById('play');
   if(play)play.textContent='Bora jogar!';
   var cont=document.getElementById('cont');
-  if(cont)cont.textContent='Continuar de onde parei';
+  if(cont)cont.textContent='';
   var inst=document.getElementById('pwaInstall');
   if(inst)inst.textContent='Instalar o app no celular';
 }
@@ -3474,10 +3460,10 @@ if(bonLabel){bonLabel.textContent='Escolhe teu peão 👇';porNaConfig(bonLabel)
 porNaConfig(bon);
 
 var cont=$('cont');
-if(cont)cont.textContent='Continuar partida salva';
+if(cont)cont.textContent='';
 porNaConfig(cont);
 var apagar=null;
-t0.querySelectorAll('button').forEach(function(b){if(/Apagar partida salva/i.test(b.textContent))apagar=b});
+t0.querySelectorAll('button').forEach(function(b){if(/Apagar partida/i.test(b.textContent))apagar=b});
 porNaConfig(apagar);
 
 function botaoTela(texto,destino){
@@ -4770,6 +4756,211 @@ pintar();
 if(t1&&window.MutationObserver)
   new MutationObserver(pintar).observe(t1,{attributes:true,attributeFilter:['hidden']});
 document.addEventListener('click',function(){setTimeout(pintar,30)},true);
+})();
+</script>
+
+<style id="hud-limpo-css">
+/* ===== Pedidos do Luan: sem salvar, HUD limpo, voltar no canto ===== */
+#toolbar{display:none!important}              /* fileira de botões some da partida */
+#cont,#maxSave{display:none!important}        /* sem continuar/salvar partida */
+#hud{padding-left:76px}                       /* espaço pro botão voltar */
+#mbBack{position:fixed;z-index:65;display:none;align-items:center;justify-content:center;
+  top:calc(env(safe-area-inset-top,0px) + 10px);
+  left:calc(env(safe-area-inset-left,0px) + 10px);
+  width:54px;height:54px;border-radius:50%;cursor:pointer;
+  font:900 26px system-ui,sans-serif;color:#24351f;
+  background:linear-gradient(180deg,#fff6d8,#f3dfae);
+  border:2.5px solid #24351f;box-shadow:2px 3px 0 rgba(36,53,31,.5);
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#mbBack.show{display:flex}
+#mbBack:active{transform:translateY(2px);box-shadow:1px 1px 0 rgba(36,53,31,.5)}
+#mbBack:focus-visible{outline:3px solid #f4c430;outline-offset:2px}
+body.mb-submenu #menu .tela{padding-top:72px} /* título não fica atrás do voltar */
+#mbLoading{position:fixed;inset:0;z-index:80;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;text-align:center;
+  background:radial-gradient(80% 70% at 50% 40%,#14532d,#07271a 75%);color:#fff6d8}
+#mbLoading.show{display:flex}
+#mbLoading .dado{font-size:76px;line-height:1;animation:mbDadoPula .55s ease-in-out infinite alternate}
+@keyframes mbDadoPula{from{transform:translateY(0) rotate(-14deg)}to{transform:translateY(-26px) rotate(16deg)}}
+#mbLoading b{font:900 clamp(24px,6vw,34px) Georgia,serif;letter-spacing:.5px}
+#mbLoading span{font:700 15px system-ui,sans-serif;opacity:.9}
+#mbLoading .barra{width:min(260px,70vw);height:10px;border-radius:999px;overflow:hidden;
+  background:rgba(255,246,216,.25);border:1.5px solid rgba(255,246,216,.6)}
+#mbLoading .barra i{display:block;height:100%;width:40%;border-radius:999px;background:#f4c430;
+  animation:mbBarra .8s ease-in-out infinite alternate}
+@keyframes mbBarra{from{transform:translateX(-60%)}to{transform:translateX(210%)}}
+#acts button.mb-secundario{opacity:.88;font-size:clamp(12px,2cqw,15px);padding:10px 16px;
+  background:linear-gradient(180deg,#8a6a20,#6d5212);box-shadow:0 4px 0 #4a3808,0 10px 16px rgba(0,0,0,.35)}
+@media(prefers-reduced-motion:reduce){
+  #mbLoading .dado,#mbLoading .barra i{animation:none}
+}
+</style>
+<script id="hud-limpo-js">
+/* ===== Magnata Brasil — pedidos do Luan (2026-12-30) =====
+   Sem salvar partida; Jogar = carregando + partida nova contra os
+   rivais; na partida só os botões do momento (dados/comprar; preso
+   paga pra sair); botão voltar no canto superior esquerdo. */
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var menu=$('menu');if(!menu)return;
+var reduced=false;
+try{reduced=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+
+/* apaga qualquer save antigo de uma vez */
+try{localStorage.removeItem('magnata-brasil-maximo-save-v1')}catch(e){}
+
+/* ---------- tela de carregando ---------- */
+var loading=document.createElement('div');
+loading.id='mbLoading';loading.setAttribute('role','status');
+loading.setAttribute('aria-live','polite');loading.hidden=true;
+loading.innerHTML='<div class="dado" aria-hidden="true">🎲</div>'
+  +'<b>Preparando a mesa…</b>'
+  +'<span>Batata319, Samsung77, Espinafre26 e Coxinha404 já tão chegando</span>'
+  +'<div class="barra" aria-hidden="true"><i></i></div>';
+document.body.appendChild(loading);
+
+/* ---------- botão voltar (canto superior esquerdo) ---------- */
+var back=document.createElement('button');
+back.id='mbBack';back.type='button';back.textContent='←';
+back.setAttribute('aria-label','Voltar');
+document.body.appendChild(back);
+var veioDaPartida=false;
+
+function telaAtual(){
+  var t=null;
+  menu.querySelectorAll('.tela').forEach(function(el){if(!el.hidden)t=el.id});
+  return t;
+}
+function mostrar(id){
+  menu.querySelectorAll('.tela').forEach(function(el){el.hidden=el.id!==id});
+  menu.hidden=false;
+  if(id==='t2'&&typeof whoRows==='function')whoRows();
+  syncBack();
+}
+function syncBack(){
+  var naPartida=menu.hidden;
+  var t=telaAtual();
+  var mostrarBack=naPartida||(t&&t!=='t0')||(t==='t0'&&veioDaPartida);
+  back.classList.toggle('show',!!mostrarBack);
+  document.body.classList.toggle('mb-submenu',!naPartida&&!!t&&t!=='t0');
+}
+back.onclick=function(){
+  if(menu.hidden){ /* na partida: volta pro menu (pausa) */
+    veioDaPartida=true;
+    try{clearTimeout(timer)}catch(e){}
+    mostrar('t0');
+    return;
+  }
+  var t=telaAtual();
+  if(t==='t2'||t==='t4'||t==='t5'){mostrar('t1');return} /* sub-telas da Configuração */
+  if(t&&t!=='t0'){mostrar('t0');return}
+  if(t==='t0'&&veioDaPartida){ /* volta pra partida de onde veio */
+    veioDaPartida=false;
+    menu.hidden=true;
+    syncBack();
+    try{draw()}catch(e){}
+  }
+};
+if(window.MutationObserver){
+  new MutationObserver(syncBack).observe(menu,{attributes:true,attributeFilter:['hidden'],subtree:true});
+}
+document.addEventListener('click',function(){setTimeout(syncBack,30)},true);
+syncBack();
+
+/* ---------- funções essenciais moram na Configuração ---------- */
+(function(){
+  var t1=$('t1');if(!t1)return;
+  var voltar=t1.querySelector('[data-t="t0"]');
+  function proxy(id,origId,texto){
+    if($(id))return;
+    var orig=$(origId);if(!orig)return;
+    var b=document.createElement('button');
+    b.className='a aj-proxy';b.type='button';b.id=id;b.textContent=texto;
+    b.onclick=function(){orig.click()};
+    if(voltar)t1.insertBefore(b,voltar);else t1.appendChild(b);
+  }
+  proxy('ajBanco','mbBankBtn','🏦 Empréstimo do banco');
+  proxy('ajVender','maxSell','🏦 Vender bens');
+  proxy('ajMinhas','mine','🏠 Minhas propriedades');
+  proxy('ajCartas','cardsb','🃏 Cartas das propriedades');
+})();
+
+/* ---------- Jogar: carregando + partida NOVA contra os rivais ---------- */
+var play=$('play'),carregando=false;
+if(play)play.onclick=function(){
+  if(carregando)return;
+  carregando=true;veioDaPartida=false;
+  loading.hidden=false;loading.classList.add('show');
+  setTimeout(function(){
+    try{
+      var pc=$('pc');
+      $('n').value='5';$('m').value='1';$('cash').value='1500';$('bonus').value='200';
+      if(typeof whoRows==='function')whoRows();
+      var solo=$('solo'),nm0=$('nm0');
+      if(nm0)nm0.value=(solo&&solo.value.trim())?solo.value.trim().slice(0,14):'Jogador 1';
+      var rivais=['Batata319','Samsung77','Espinafre26','Coxinha404'];
+      for(var i=1;i<=4;i++){
+        var nm=$('nm'+i),pz=$('pz'+i);
+        if(nm)nm.value=rivais[i-1];
+        if(pz&&pc)pz.value=String((+pc.value+i)%8);
+      }
+      var pz0=$('pz0');if(pz0&&pc)pz0.value=pc.value;
+      start(true); /* partida nova, sempre */
+    }catch(e){
+      mostrar('t4');
+    }
+    loading.classList.remove('show');loading.hidden=true;
+    carregando=false;
+    syncBack();
+  },reduced?250:950);
+};
+
+/* ---------- HUD limpo: só o botão do momento ---------- */
+var MANTER=[
+  /Rolar os dados/,/Jogar dados/,
+  /Comprar por/,/^Não quero$/,
+  /Botar casinha/,/Colocar casinha/,/Levantar hotelzão/,/Fazer hotel/,
+  /^Agora não/,/Beleza, seguir/,/^Continuar$/,
+  /^Aceitar$/,/^Recusar$/
+];
+function limparActs(){
+  var acts=$('acts');if(!acts)return;
+  var p=(typeof P!=='undefined'&&P)?P[cur]:null;
+  /* preso: pagar pra sair no lugar dos dados (+ tentar dupla, discreto) */
+  if(p&&!p.ai&&p.jail&&phase==='roll'&&!(typeof NET!=='undefined'&&NET&&NET.live&&cur!==NET.me)){
+    var dados=null;
+    acts.querySelectorAll('button').forEach(function(b){
+      if(/Rolar os dados|Jogar dados/.test(b.textContent))dados=b;
+    });
+    acts.innerHTML='';
+    if(p.m>=50){
+      var pagar=document.createElement('button');
+      pagar.className='a';pagar.type='button';pagar.id='mbPagarSair';
+      pagar.textContent='💸 Pagar R$50 pra sair da cadeia';
+      pagar.onclick=function(){p.m-=50;p.jail=0;draw()};
+      acts.appendChild(pagar);
+    }
+    if(dados){
+      dados.textContent='🎲 Tentar tirar dupla';
+      dados.classList.add('mb-secundario');
+      acts.appendChild(dados);
+    }
+    return;
+  }
+  acts.querySelectorAll('button').forEach(function(b){
+    var ok=MANTER.some(function(re){return re.test(b.textContent)});
+    if(!ok)b.remove();
+  });
+}
+var origDraw=draw;
+draw=function(){
+  origDraw();
+  try{limparActs()}catch(e){}
+  syncBack();
+};
+syncBack();
+window.__mbHudLimpo={syncBack:syncBack,limparActs:limparActs};
 })();
 </script>
 </body></html>
