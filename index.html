@@ -587,7 +587,7 @@ if(phase=='build'){const n=h[p.pos];const w=why(p.pos);if(w){say(w);btn('Continu
 if(phase=='end')timer=setTimeout(()=>{if(phase=='end')next()},1800)}
 function bot(){const p=P[cur];if(!p||!p.ai)return;
 if(phase=='roll'){dividas(p).forEach(d=>{if(p.m-d.v>500)quitar(p,d)});if(p.jail&&p.m>400){p.m-=50;p.jail=0}turn()}
-else if(phase=='buy'){const s=B[p.pos];if(p.m-s.p>=nivel()[0]){buy();say('💰 '+p.n+' comprou '+s.n+' por R$'+s.p+'!')}else{say('🤔 '+p.n+' pensou bem e não quis comprar '+s.n+' (R$'+s.p+').');log(p.n+' não quis comprar '+s.n);after()}}
+else if(phase=='buy'){const s=B[p.pos];if(p.m-s.p>=nivel()[0]){buy();say('💰 '+p.n+' comprou '+s.n+' por R$'+s.p+'!')}else if(p.m<s.p){say('💸 '+p.n+' não tem grana pra comprar '+s.n+' (custa R$'+s.p+' e ele só tem R$'+p.m+') — vai pro leilão, igual pra todo mundo! 🔨');log(p.n+' não tinha dinheiro pra comprar '+s.n+' (R$'+s.p+'), então foi pro leilão');startAuction()}else{say('🤔 '+p.n+' pensou bem e não quis comprar '+s.n+' (R$'+s.p+') — vai pro leilão! 🔨');log(p.n+' não quis comprar '+s.n+', então foi pro leilão');startAuction()}}
 else if(phase=='build'){p.m-HC[B[p.pos].g]>nivel()[1]?build():after()}
 else if(phase=='end')next()}
 let rollingDice=false;
@@ -1303,8 +1303,8 @@ let auc=null;
 function startAuction(){
   const i=P[cur].pos,s=B[i];
   const order=[];let k=cur;
-  do{k=(k+1)%P.length;if(!P[k].out)order.push(k)}while(k!==cur);
-  if(order.length<2)return after();
+  do{k=(k+1)%P.length;if(k!==cur&&!P[k].out)order.push(k)}while(k!==cur); /* quem recusou/não tinha dinheiro não licita: não fica com ela pelo leilão */
+  if(order.length<1)return after();
   phase='auction';
   const dif=$x('dif').value;
   const max={};
@@ -1326,14 +1326,14 @@ function auctionEnd(){
   const a=auc;auc=null;
   const s=B[a.i];
   let msg;
-  if(a.leader>=0){
+  if(a.leader>=0&&a.leader!==cur){
     P[a.leader].m-=a.bid;own[a.i]=a.leader;stats.buys++;
     msg='🔨 '+P[a.leader].n+' levou '+s.n+' por '+fmt(a.bid)+'!';
     log(msg);say(msg);vibrate([50,40,90]);
     if(window.sfx)sfx.buy();
     try{if(window.confettiBurst)confettiBurst(document.body,60)}catch(e){}
   }else{
-    msg='Ninguém quis '+s.n+'. Ela continua do banco.';
+    msg='Ninguém levou '+s.n+' no leilão. Ela volta pra venda no banco 🏦';
     log(msg);say(msg);
   }
   modal.dataset.dismiss='0';
@@ -1454,7 +1454,7 @@ sellBtn.onclick=openSell;
 const origDraw=draw;
 draw=function(){
   origDraw();
-  /* recusar compra vira leilão (só offline) */
+  /* recusar compra (ou não ter dinheiro) vira leilão — humano e rival, offline e online */
   if(started&&phase==='buy'&&P[cur]&&!P[cur].ai&&(!(typeof NET!=='undefined'&&NET&&NET.live)||cur===NET.me)){
     const price=B[P[cur].pos].p;
     [...$x('acts').querySelectorAll('button')].forEach(b=>{
@@ -1652,7 +1652,7 @@ function sanitizeState(d,meta){
   let auc=null;
   if(phaseOk==='auction'&&d.auc&&typeof d.auc==='object'){
     const a=d.auc;
-    if(a.i>=0&&a.i<40&&B[a.i]&&B[a.i].p&&Array.isArray(a.order)&&a.order.length>=2){
+    if(a.i>=0&&a.i<40&&B[a.i]&&B[a.i].p&&Array.isArray(a.order)&&a.order.length>=1){
       const order=a.order.filter(x=>Number.isInteger(x)&&x>=0&&x<n).slice(0,n);
       const max={};
       if(a.max&&typeof a.max==='object')for(const k in a.max)max[k|0]=clamp(a.max[k],0,999999);
@@ -5450,6 +5450,11 @@ body.mb-em-partida #mbDrawer{display:flex}
 .mb-prop b{flex:1;min-width:0}
 .mb-prop small{display:block;color:#6b5a33;font-weight:600}
 .mb-prop .mb-preco{white-space:nowrap;text-align:right}
+.mb-valores{margin:12px 2px 2px;padding:12px;border:2.5px solid #24351f;border-radius:14px;
+  background:rgba(255,246,216,.9);font:700 14.5px/1.55 system-ui,sans-serif}
+.mb-valores b{font-size:16px}
+.mb-valores button{margin-top:9px;min-height:44px;padding:9px 16px;border-radius:999px}
+.mb-valores button:disabled{opacity:.5}
 @media(prefers-reduced-motion:reduce){
   #mbDrawer,#mbPropsBox{transition:none}}
 </style>
@@ -5553,36 +5558,83 @@ function pintarProps(){
   $('mbTabMinhas').classList.toggle('ativa',modoProps==='minhas');
   $('mbTabDisp').classList.toggle('ativa',modoProps==='disp');
   $('mbTabTodas').classList.toggle('ativa',modoProps==='todas');
-  var itens=[],totalMinhas=0,eu=meuIndice();
+  var itens=[],totalMinhas=0,vendaMinhas=0,eu=meuIndice();
   try{
     B.forEach(function(s,i){
       if(!s.p)return;
       var dono=(typeof own!=='undefined'&&own)?own[i]:null;
       if(modoProps==='disp'&&dono!=null)return;
       if(modoProps==='minhas'&&dono!==eu)return;
+      var vendaCarta=Math.floor((s.p||0)/2),vendaCasa=0;
+      try{if(typeof HC!=='undefined'&&HC[s.g])vendaCasa=Math.floor(HC[s.g]/2)}catch(e2){}
       if(modoProps==='minhas'){
         totalMinhas+=s.p||0;
-        try{if(h&&h[i]&&typeof HC!=='undefined')totalMinhas+=h[i]*(HC[s.g]||0)}catch(e2){}
+        vendaMinhas+=vendaCarta;
+        try{if(h&&h[i]&&typeof HC!=='undefined'){
+          totalMinhas+=h[i]*(HC[s.g]||0);vendaMinhas+=h[i]*vendaCasa;
+        }}catch(e3){}
       }
       var cor=s.t==='s'&&typeof G!=='undefined'?G[s.g]:'#d9c98a';
       var donoTxt=dono!=null&&P&&P[dono]
         ?'dono: '+esc(P[dono].n):'sem dono — dá pra comprar 😏';
       var casas=(typeof h!=='undefined'&&h&&h[i])
         ?' · '+(h[i]===5?'hotel 🏨':h[i]+(h[i]===1?' casinha':' casinhas')):'';
+      var extra='';
+      if(modoProps==='minhas'){
+        extra='<small>💸 venda pro banco: '+fmt(vendaCarta)+' (metade do preço)'
+          +((typeof h!=='undefined'&&h&&h[i])
+            ?' · '+(h[i]===5?'hotel':'casinha')+' vende por '+fmt(vendaCasa)
+             +' cada (vende antes da carta)':'')
+          +'</small>';
+      }
       itens.push('<div class="mb-prop"><i style="background:'+esc(cor)+'"></i>'
-        +'<b>'+esc(s.n)+'<small>'+donoTxt+casas+'</small></b>'
-        +'<span class="mb-preco">'+fmt(s.p)+'<small>'+aluguelTxt(s)+'</small></span></div>');
+        +'<b>'+esc(s.n)+'<small>'+donoTxt+casas+'</small>'+extra+'</b>'
+        +'<span class="mb-preco">'+fmt(s.p)+'<small>'+aluguelTxt(s)+'</small>'
+        +'<small>venda '+fmt(vendaCarta)+'</small></span></div>');
     });
   }catch(e){}
   var vazio=modoProps==='minhas'
     ?'<p>Você ainda não tem nenhuma propriedade 🏠<br>Cai numa rua sem dono e toca em Comprar pra começar seu império 😎</p>'
     :'<p>Nenhuma propriedade disponível agora — a mesa já comprou tudo 😅</p>';
-  $('mbPropsList').innerHTML=(itens.join('')||vazio)
-    +(modoProps==='minhas'&&itens.length
-      ?'<p style="margin:10px 2px 2px;font:900 16px system-ui,sans-serif">'
-       +'🧮 Total das suas propriedades: '+fmt(totalMinhas)
-       +' <small style="color:#6b5a33">('+itens.length
-       +(itens.length===1?' propriedade':' propriedades')+')</small></p>':'');
+  var rodape='';
+  if(modoProps==='minhas'){
+    var euP=(typeof P!=='undefined'&&P)?P[eu]:null;
+    var divida=euP?Math.max(0,Math.min(5000,Math.floor(+euP.bankDebt)||0)):0;
+    var disponivel=5000-divida;
+    var emprestimoLigado=true;
+    try{
+      if(window.__mbPrep&&window.__mbPrep.config)
+        emprestimoLigado=window.__mbPrep.config().emprestimo!==false;
+    }catch(e4){}
+    var minhaVez=false;
+    try{minhaVez=!!euP&&cur===eu&&['roll','buy','build'].indexOf(phase)>=0}catch(e5){}
+    rodape='<div class="mb-valores">'
+      +'<b>🧮 Total das suas propriedades: '+fmt(totalMinhas)+'</b>'
+      +' <small style="color:#6b5a33">('+itens.length
+      +(itens.length===1?' propriedade':' propriedades')+')</small><br>'
+      +'💸 Se vender tudo pro banco: <b>'+fmt(vendaMinhas)+'</b>'
+      +' <small style="color:#6b5a33">(metade do preço das cartas e das casinhas)</small><br>'
+      +'💰 Seu dinheiro: <b>'+fmt(euP?euP.m:0)+'</b><br>'
+      +(emprestimoLigado
+        ?'🏦 Empréstimo do banco: deve <b>'+fmt(divida)+'</b>'
+         +' · pode pegar mais <b>'+fmt(disponivel)+'</b>'
+         +' <small style="color:#6b5a33">(teto '+fmt(5000)+', sem juros)</small><br>'
+         +'<button class="a" id="mbPropsLoan" type="button"'
+         +(minhaVez?'':' disabled')+'>🏦 Empréstimo do banco</button>'
+         +(minhaVez?'':' <small style="color:#6b5a33">só na sua vez 😅</small>')
+        :'🏦 Empréstimo do banco desligado nesta partida 🚫')
+      +'</div>';
+  }
+  $('mbPropsList').innerHTML=(itens.join('')||vazio)+rodape;
+  var loanBtn=$('mbPropsLoan');
+  if(loanBtn)loanBtn.onclick=function(){
+    fecharProps();
+    try{
+      if(window.__MagnataAnimBanco&&window.__MagnataAnimBanco.openBank)
+        window.__MagnataAnimBanco.openBank();
+      else if($('mbBankBtn'))$('mbBankBtn').click();
+    }catch(e6){}
+  };
 }
 function abrirProps(modo){
   modoProps=modo;pintarProps();modal.classList.add('open');
