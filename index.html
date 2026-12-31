@@ -585,9 +585,53 @@ if(phase=='buy'||phase=='build')btn('Ver carta e aluguéis',()=>showCards(null,p
 if(phase=='buy'){const v=B[p.pos].p;if(p.m>=v){btn('Comprar por R$'+v,buy);btn('Passar',after)}else{say('Opa, faltou grana aí 😬 '+B[p.pos].n+' custa R$'+v+' e você só tem R$'+p.m+'.');btn('Continuar',after)}}
 if(phase=='build'){const n=h[p.pos];const w=why(p.pos);if(w){say(w);btn('Continuar',after)}else{btn((n==4?'Fazer hotel':'Colocar casinha')+' (R$'+HC[B[p.pos].g]+')',build);btn('Agora não',after)}}
 if(phase=='end')timer=setTimeout(()=>{if(phase=='end')next()},1800)}
+/* A IA NÃO é obrigada a comprar: ela decide. Pesa a reserva que sobra,
+   o aluguel que a carta rende pelo preço, completar/bloquear uma cor,
+   dívida com o banco, o risco de cair num aluguel caro e a personalidade
+   de cada rival — então às vezes ela tem grana e mesmo assim não quer. */
+function botDecide(p,i){
+const s=B[i],dif=$('dif')?$('dif').value:'medio';
+const cfg={facil:{reserva:420,limiar:.72,cautela:1.25},dificil:{reserva:130,limiar:.45,cautela:.75}}[dif]||{reserva:260,limiar:.58,cautela:1};
+const sobra=p.m-s.p;
+let rendimento;
+if(s.t=='s')rendimento=Math.min(.75,.25+(s.r[0]/s.p)*2+(s.r[2]/s.p)*.2);
+else if(s.t=='r'){const q=B.filter((x,j)=>x.t=='r'&&own[j]===cur).length;rendimento=.45+.18*q}
+else{const q=B.filter((x,j)=>x.t=='u'&&own[j]===cur).length;rendimento=.28+.25*q}
+let score=rendimento;
+let motivoCompra='';
+if(s.t=='s'){
+const grupo=group(s.g),minhas=grupo.filter(j=>own[j]===cur).length;
+const doRival=grupo.filter(j=>own[j]!=null&&own[j]!==cur);
+if(minhas===grupo.length-1){score+=.85;motivoCompra=' pra fechar a cor inteirinha 🎨'}
+else if(minhas>0)score+=.18*minhas;
+if(doRival.length===grupo.length-1)score+=.35; /* bloqueia o adversário de fechar a cor */
+else if(doRival.length)score-=.08*doRival.length;
+}
+if(sobra>=cfg.reserva*2)score+=.15;
+else if(sobra<cfg.reserva)score-=((cfg.reserva-sobra)/cfg.reserva)*.9*cfg.cautela;
+score-=(s.p/Math.max(p.m,1))*.45; /* carta que come quase toda a grana pesa */
+score-=Math.min(.35,((p.bankDebt||0)/5000)*.35); /* devendo pro banco, segura a mão */
+let maiorAluguel=0;
+B.forEach((x,j)=>{const o=own[j];if(o==null||o===cur||!x.p)return;
+let v=70;
+if(x.t=='s')v=h[j]?x.r[h[j]]:x.r[0]*(full(x.g,o)?2:1);
+else if(x.t=='r'){const q=B.filter((y,k)=>y.t=='r'&&own[k]===o).length;v=25*2**(q-1)}
+if(v>maiorAluguel)maiorAluguel=v});
+if(sobra<maiorAluguel)score-=Math.min(.45,maiorAluguel/900); /* risco de cair num aluguel caro sem reserva */
+let hash=0;for(const c of p.n)hash=(hash*31+c.charCodeAt(0))%997;
+score+=((hash%25)-12)/100; /* personalidade: uns rivais são mais mão-fechada que outros */
+score+=(Math.random()-.5)*(dif=='facil'?.44:.34); /* nem sempre a mesma decisão */
+const quer=score>=cfg.limiar;
+const motivo=quer?motivoCompra
+:sobra<cfg.reserva?'preferiu guardar uma reserva 💰'
+:rendimento<.4?'achou caro pro aluguel que rende 😬'
+:'não curtiu essa carta agora 🤷';
+return{quer,motivo,score,sobra,reserva:cfg.reserva};
+}
+window.__mbBotDecide=botDecide;
 function bot(){const p=P[cur];if(!p||!p.ai)return;
 if(phase=='roll'){dividas(p).forEach(d=>{if(p.m-d.v>500)quitar(p,d)});if(p.jail&&p.m>400){p.m-=50;p.jail=0}turn()}
-else if(phase=='buy'){const s=B[p.pos];if(p.m-s.p>=nivel()[0]){buy();say('💰 '+p.n+' comprou '+s.n+' por R$'+s.p+'!')}else if(p.m<s.p){say('💸 '+p.n+' não tem grana pra comprar '+s.n+' (custa R$'+s.p+' e ele só tem R$'+p.m+') — vai pro leilão, igual pra todo mundo! 🔨');log(p.n+' não tinha dinheiro pra comprar '+s.n+' (R$'+s.p+'), então foi pro leilão');startAuction()}else{say('🤔 '+p.n+' pensou bem e não quis comprar '+s.n+' (R$'+s.p+') — vai pro leilão! 🔨');log(p.n+' não quis comprar '+s.n+', então foi pro leilão');startAuction()}}
+else if(phase=='buy'){const s=B[p.pos];if(p.m<s.p){say('💸 '+p.n+' não tem grana pra comprar '+s.n+' (custa R$'+s.p+' e ele só tem R$'+p.m+') — vai pro leilão, igual pra todo mundo! 🔨');log(p.n+' não tinha dinheiro pra comprar '+s.n+' (R$'+s.p+'), então foi pro leilão');startAuction()}else{const d=botDecide(p,p.pos);if(d.quer){buy();say('💰 '+p.n+' quis e comprou '+s.n+' por R$'+s.p+'!'+d.motivo)}else{say('🤔 '+p.n+' tem grana, mas não quis comprar '+s.n+' (R$'+s.p+') — '+d.motivo+'. Vai pro leilão, igual ao seu “Não quero”! 🔨');log(p.n+' tinha dinheiro, mas não quis comprar '+s.n+' ('+d.motivo+'), então foi pro leilão');startAuction()}}}
 else if(phase=='build'){p.m-HC[B[p.pos].g]>nivel()[1]?build():after()}
 else if(phase=='end')next()}
 let rollingDice=false;
@@ -2783,7 +2827,10 @@ function canUseBank(k){
   normalize();
   const p=P&&P[k];
   if(!p||p.ai||p.out||k!==cur)return false;
-  if(!['roll','buy','build'].includes(phase))return false;
+  /* com menos de R$50 o empréstimo libera até no fim da vez / virando carta,
+     pra ninguém ficar travado sem grana; continua só na vez dele */
+  const fases=p.m<50?['roll','buy','build','end','draw']:['roll','buy','build'];
+  if(!fases.includes(phase))return false;
   if(typeof NET!=='undefined'&&NET&&NET.live&&k!==NET.me)return false;
   return true;
 }
@@ -2873,18 +2920,25 @@ if(toolbar){
 }
 function paintBankBtn(){
   const ok=canUseBank(cur);
+  const p=P&&P[cur];
+  const apertado=!!(p&&!p.ai&&p.m<50); /* menos de R$50: botão liberado e em destaque */
   if(bankBtn){
     bankBtn.disabled=!ok;bankBtn.style.opacity=ok?'1':'.55';
     bankBtn.title=ok?'Pegue até '+fmt(LIMIT)+' emprestado do banco, sem juros'
       :'Na sua vez, pegue empréstimo do banco aqui (máximo '+fmt(LIMIT)+')';
   }
-  /* botão também nas ações da vez */
+  /* Nas ações da vez o botão só aparece com menos de R$50, pra não lotar
+     o HUD; com R$50 ou mais ele continua no painel Minhas propriedades
+     e na Configuração. */
   const acts=$b('acts');
-  if(ok&&acts&&!acts.querySelector('#mbBankAct')){
+  if(ok&&apertado&&acts&&!acts.querySelector('#mbBankAct')){
     const b=document.createElement('button');
     b.className='a';b.type='button';b.id='mbBankAct';
     const debt=debtOf(P[cur]);
-    b.textContent='🏦 Empréstimo do banco'+(debt?' (deve '+fmt(debt)+')':'');
+    b.textContent='🏦 Empréstimo do banco — você tá com menos de R$50!'
+      +(debt?' (deve '+fmt(debt)+')':'');
+    b.style.outline='3px solid #e8a812';
+    b.style.fontWeight='800';
     b.onclick=openBank;
     acts.appendChild(b);
   }
@@ -5607,7 +5661,7 @@ function pintarProps(){
         emprestimoLigado=window.__mbPrep.config().emprestimo!==false;
     }catch(e4){}
     var minhaVez=false;
-    try{minhaVez=!!euP&&cur===eu&&['roll','buy','build'].indexOf(phase)>=0}catch(e5){}
+    try{minhaVez=!!euP&&cur===eu&&(['roll','buy','build'].indexOf(phase)>=0||(euP.m<50&&['end','draw'].indexOf(phase)>=0))}catch(e5){}
     rodape='<div class="mb-valores">'
       +'<b>🧮 Total das suas propriedades: '+fmt(totalMinhas)+'</b>'
       +' <small style="color:#6b5a33">('+itens.length
