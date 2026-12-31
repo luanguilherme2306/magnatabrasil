@@ -3,7 +3,7 @@
    quando tem internet. O online (Supabase/PeerJS) nunca passa por cache. */
 'use strict';
 
-var CACHE = 'magnata-brasil-v28';
+var CACHE = 'magnata-brasil-v29';
 var APP_SHELL = [
   './',
   './index.html',

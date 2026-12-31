@@ -5479,6 +5479,7 @@ function emPartida(){return menu.hidden}
 var bar=document.createElement('div');bar.id='mbTopBar';
 bar.innerHTML='<span id="mbClock" title="Horário agora">🕐 --:--</span>'
   +'<span id="mbMyMoney" title="Seu dinheiro">💰 R$0</span>'
+  +'<button class="a mb-prop-btn" id="mbPropsMinhas" type="button">🏠 Minhas propriedades</button>'
   +'<button class="a mb-prop-btn" id="mbPropsDisp" type="button">🏠 Propriedades disponíveis</button>'
   +'<button class="a mb-prop-btn" id="mbPropsTodas" type="button">🗂️ Todas as propriedades</button>';
 hud.appendChild(bar);
@@ -5533,6 +5534,7 @@ modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
 modal.innerHTML='<div id="mbPropsBox"><button id="mbPropsClose" type="button" '
   +'aria-label="Fechar propriedades">✕</button><h2 id="mbPropsTitle">Propriedades</h2>'
   +'<div class="mb-props-tabs">'
+  +'<button class="a" id="mbTabMinhas" type="button">🏠 Minhas</button>'
   +'<button class="a" id="mbTabDisp" type="button">🏠 Disponíveis</button>'
   +'<button class="a" id="mbTabTodas" type="button">🗂️ Todas</button></div>'
   +'<div id="mbPropsList"></div></div>';
@@ -5545,16 +5547,23 @@ function aluguelTxt(s){
   return '';
 }
 function pintarProps(){
-  $('mbPropsTitle').textContent=modoProps==='disp'
+  $('mbPropsTitle').textContent=modoProps==='minhas'
+    ?'🏠 Minhas propriedades':modoProps==='disp'
     ?'🏠 Propriedades disponíveis':'🗂️ Todas as propriedades';
+  $('mbTabMinhas').classList.toggle('ativa',modoProps==='minhas');
   $('mbTabDisp').classList.toggle('ativa',modoProps==='disp');
   $('mbTabTodas').classList.toggle('ativa',modoProps==='todas');
-  var itens=[];
+  var itens=[],totalMinhas=0,eu=meuIndice();
   try{
     B.forEach(function(s,i){
       if(!s.p)return;
       var dono=(typeof own!=='undefined'&&own)?own[i]:null;
       if(modoProps==='disp'&&dono!=null)return;
+      if(modoProps==='minhas'&&dono!==eu)return;
+      if(modoProps==='minhas'){
+        totalMinhas+=s.p||0;
+        try{if(h&&h[i]&&typeof HC!=='undefined')totalMinhas+=h[i]*(HC[s.g]||0)}catch(e2){}
+      }
       var cor=s.t==='s'&&typeof G!=='undefined'?G[s.g]:'#d9c98a';
       var donoTxt=dono!=null&&P&&P[dono]
         ?'dono: '+esc(P[dono].n):'sem dono — dá pra comprar 😏';
@@ -5565,16 +5574,25 @@ function pintarProps(){
         +'<span class="mb-preco">'+fmt(s.p)+'<small>'+aluguelTxt(s)+'</small></span></div>');
     });
   }catch(e){}
-  $('mbPropsList').innerHTML=itens.join('')
-    ||'<p>Nenhuma propriedade disponível agora — a mesa já comprou tudo 😅</p>';
+  var vazio=modoProps==='minhas'
+    ?'<p>Você ainda não tem nenhuma propriedade 🏠<br>Cai numa rua sem dono e toca em Comprar pra começar seu império 😎</p>'
+    :'<p>Nenhuma propriedade disponível agora — a mesa já comprou tudo 😅</p>';
+  $('mbPropsList').innerHTML=(itens.join('')||vazio)
+    +(modoProps==='minhas'&&itens.length
+      ?'<p style="margin:10px 2px 2px;font:900 16px system-ui,sans-serif">'
+       +'🧮 Total das suas propriedades: '+fmt(totalMinhas)
+       +' <small style="color:#6b5a33">('+itens.length
+       +(itens.length===1?' propriedade':' propriedades')+')</small></p>':'');
 }
 function abrirProps(modo){
   modoProps=modo;pintarProps();modal.classList.add('open');
   var c=$('mbPropsClose');if(c)c.focus();
 }
 function fecharProps(){modal.classList.remove('open')}
+$('mbPropsMinhas').onclick=function(){abrirProps('minhas')};
 $('mbPropsDisp').onclick=function(){abrirProps('disp')};
 $('mbPropsTodas').onclick=function(){abrirProps('todas')};
+$('mbTabMinhas').onclick=function(){modoProps='minhas';pintarProps()};
 $('mbTabDisp').onclick=function(){modoProps='disp';pintarProps()};
 $('mbTabTodas').onclick=function(){modoProps='todas';pintarProps()};
 $('mbPropsClose').onclick=fecharProps;
